@@ -1,26 +1,26 @@
 # utils/ — work over the live channel
 
-Everything here runs over the **live root-channel** (`setup/` must be READY). All transfers are
-md5-verified and echo-immune.
+All tools here operate over the **live root-channel** (`setup/` must be READY). All transfers are
+md5-verified and resistant to the interactive shell's echo/TTY contamination.
 
 ## Tools
 
-**`hu-run.sh`** — the workhorse: run a HU-side script and get clean output. Base64-pushes the script,
-runs it to a `/tmp` file, then pulls that file md5-verified — immune to interactive-shell echo/pty
-mangling (env: `TIMEOUT`, `RETRIES`, `TAG`).
+**`hu-run.sh`** — remote-execution wrapper: runs a HU-side script over the root-channel and returns
+clean stdout/stderr. Base64-pushes the script, runs it to a `/tmp` file, then pulls that file
+md5-verified — immune to interactive-shell echo/pty mangling (env: `TIMEOUT`, `RETRIES`, `TAG`).
 ```sh
 echo 'id; uname -a' | bash utils/hu-run.sh      # one-liner
 bash utils/hu-run.sh my_hu_script.sh            # or a script file
 ```
 
-**`pull.sh` / `pull.py`** — md5-verified, auto-retry, bounded HU→Pi file pull → `~/mbtk_artifacts/`.
+**`pull.sh` / `pull.py`** — md5-verified, auto-retry, timeout-bounded HU→Pi file pull (won't hang) → `~/mbtk_artifacts/`.
 For a whole directory, list it first with `hu-run` (`find DIR -type f`) then pass the paths.
 ```sh
 bash utils/pull.sh /opt/remoteui/bin/RemoteUI /etc/airplay.conf
 ```
 
 **`push.sh`** — md5-verified Pi→HU **small-file** push (configs/scripts). Warns on large files —
-never echo-push a big binary (it wedges the channel).
+never push a big binary inline (base64 over the shell), which can hang the channel.
 ```sh
 bash utils/push.sh ./carplay25.ini /var/opt/remoteui/configuration/CarPlay/carplay25.ini
 ```
@@ -53,6 +53,6 @@ bash utils/query.sh dlt       # capable/abort lines from SysAct's DLT log
 ```
 
 ## Don't
-- Don't raw-`nc`-probe `:4004` to "check the channel" — it wedges it (see Best Practices in the top-level README).
+- Don't raw-`nc`-probe `:4004` to "check the channel" — it hangs it (see Best Practices in the top-level README).
 - Don't push binaries >~200 KB inline — there's no large-binary transfer path yet, so split them or stage another way.
 - Don't `sed -i` an HU file — use backup + `cat NEW > TARGET` (keeps inode/owner/mode/SMACK).

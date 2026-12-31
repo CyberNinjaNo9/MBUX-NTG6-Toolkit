@@ -90,7 +90,7 @@ setup progress in `~/mbtk_setup.log` / `~/mbtk_state`.
 - `pwnkit/` — escalation to full caps: `run-channel.sh` / `run-fullcaps.sh`, `escalate-driver.py`,
   `pivot-*.sh`, `channel-catch.py`, `bin/` (pwnkit launcher + gconv module).
 
-**Rules:** never fire `:2021` by hand; never raw-`nc`-probe the root-channel (wedges it) — let `setup.sh`
+**Rules:** never fire `:2021` by hand; never raw-`nc`-probe the root-channel (hangs it) — let `setup.sh`
 drive. Any HU reset reboots the bus-powered Pi → re-run `setup.sh`; never UDC-bounce a cold-booted HU.
 See [Best Practices](#best-practices-read-before-a-live-session) for the full playbook.
 
@@ -167,11 +167,11 @@ bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh revert    # undo everything (b
 - **:2021 is a single rate-limited slot, ~4 fires/boot.** `setup.sh` auto-detects and minimises:
   reuse a live channel = **0 fires** (PROBE), WARM ≈ 1, COLD ≈ 3-5. Never fire `:2021` by hand.
 - **Never raw-`nc`-probe the root-channel to "check if it's alive."** Catching the redial then closing
-  it forces another fragile redial and **wedges** the channel — each recovery costs a `:2021` fire.
+  it forces another fragile redial and **hangs** the channel — each recovery costs a `:2021` fire.
   An **idle** root-channel stays up. Use the robust tools (they wait 90s on accept); don't health-check.
-- **Never UDC-bounce a freshly cold-booted HU** (wedges the USB-net ~8 min). Cold boot re-whitelists
+- **Never UDC-bounce a freshly cold-booted HU** (hangs the USB-net ~8 min). Cold boot re-whitelists
   naturally. After any HU reset: `ip neigh del` the stale pin, let `arp-recover` relearn — don't bounce.
-- **Never echo-push a big binary** over the shell (>~200-600 KB wedges it). `pull.sh`/`hu-run`/`push.sh`
+- **Never echo-push a big binary** over the shell (>~200-600 KB hangs it). `pull.sh`/`hu-run`/`push.sh`
   are safe for files/scripts; there's no large-binary transfer path yet, so don't move big binaries
   over the channel inline — split them, or stage them another way.
 - **Any HU reset reboots the bus-powered Pi** (wipes /tmp + whitelist + gadget MAC) → full re-setup.
