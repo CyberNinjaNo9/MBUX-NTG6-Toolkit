@@ -152,6 +152,7 @@ Android Auto gets the same treatment at a different patch site — now implement
 
 #### Usage (needs `setup.sh` == READY)
 ```sh
+bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh backup    # pull stock ini + RemoteUI off-device to the Pi (md5-verified) — do this FIRST
 bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh status    # read current state (READ-ONLY)
 bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh ini       # lever A: PhysicalWidth=288 (+ backup, + restart)
 bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh test      # lever B via bind-mount overlay (non-persistent)
