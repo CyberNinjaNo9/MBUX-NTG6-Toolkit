@@ -1,17 +1,34 @@
 # utils/ — work over the live channel
 
 Everything here runs over the **live root-channel** (`setup/` must be READY). All transfers are
-md5-verified and echo-immune — the techniques proven in testing.
+md5-verified and echo-immune.
 
-| tool | what it does |
-|---|---|
-| `hu-run.sh` | **Run a HU-side script, get clean output.** The workhorse: base64-push the script → run it to a `/tmp` file → pull that file (md5-verified). Immune to the interactive-shell echo/pty mangling. `echo 'cmd' \| bash utils/hu-run.sh` or `bash utils/hu-run.sh script.sh` (env: `TIMEOUT`, `RETRIES`, `TAG`). |
-| `pull.sh` / `pull.py` | md5-verified, auto-retry, bounded HU→Pi file pull. `bash utils/pull.sh <hu_path…>` → `~/mbtk_artifacts/`. For a dir: list it with `hu-run` (`find DIR -type f`) then pass the paths. |
-| `push.sh` | md5-verified Pi→HU **small-file** push (configs/scripts). `bash utils/push.sh <local> <hu_dest>`. Warns on large files — **never echo-push a big binary** (wedges the channel). |
-| `hu-lib.sh` | **HU-side shell helpers** (not run on the Pi). Prepend to a HU-side script before `hu-run`: `hu_rb` (read 4 bytes hex), `hu_remount_rw` (device-explicit + verify-writable gate), `hu_remount_ro`, `hu_replicate_caps` (copy `security.capability`), `hu_patch4` (dd a 4-byte base64 patch), `hu_svc_restart`. |
-| `baseline.sh` (+ `baseline.py`) | one-shot **pre-change snapshot** of HU state (coding, transient units, mounts) to the audit log — run it before a change so you can diff after. |
-| `record.sh` | append a timestamped entry to the Pi-side audit changelog (`~/mbtk_changelog/CHANGES.log`). Use for any manual HU change — no firmware restore exists, so **document everything**. |
-| `query.sh` (+ `query.py` / `dlt_grep.py`) | live SysAct subsystem reads over the root-channel (`:4004`, **not** `:2021`): `ids` (activated list, via the thrift probe) / `dlt` (TOS-merge grep, no binary push). One-time: `bash utils/build-probe.sh` compiles the aarch64 `thrift_probe` from `thrift_probe.c`. |
+## Tools
+
+- **`hu-run.sh`** — the workhorse: run a HU-side script and get clean output. Base64-pushes the script,
+  runs it to a `/tmp` file, then pulls that file md5-verified — immune to interactive-shell echo/pty
+  mangling. `echo 'cmd' | bash utils/hu-run.sh` or `bash utils/hu-run.sh script.sh`
+  (env: `TIMEOUT`, `RETRIES`, `TAG`).
+
+- **`pull.sh` / `pull.py`** — md5-verified, auto-retry, bounded HU→Pi file pull → `~/mbtk_artifacts/`.
+  For a whole directory, list it first with `hu-run` (`find DIR -type f`) then pass the paths.
+
+- **`push.sh`** — md5-verified Pi→HU **small-file** push (configs/scripts). Warns on large files —
+  never echo-push a big binary (it wedges the channel).
+
+- **`hu-lib.sh`** — HU-side shell helpers (not run on the Pi). Prepend to a HU-side script before
+  `hu-run`: `hu_rb` (read 4 bytes hex), `hu_remount_rw` / `hu_remount_ro`, `hu_replicate_caps`,
+  `hu_patch4` (dd a 4-byte base64 patch), `hu_svc_restart`.
+
+- **`record.sh`** — append a timestamped entry to the audit changelog (`~/mbtk_changelog/CHANGES.log`).
+  Use it for any manual HU change — no firmware restore exists, so document everything.
+
+- **`baseline.sh`** (+ `baseline.py`) — one-shot pre-change snapshot of HU state (coding, transient
+  units, mounts) to the audit log; run it before a change so you can diff after.
+
+- **`query.sh`** (+ `query.py` / `dlt_grep.py`) — live SysAct reads over the root-channel (`:4004`,
+  **not** `:2021`): `ids` (activated list, via the thrift probe) or `dlt` (TOS-merge grep). One-time:
+  `bash utils/build-probe.sh` builds the aarch64 `thrift_probe` from `thrift_probe.c`.
 
 ## Patterns
 ```sh
