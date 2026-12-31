@@ -3,9 +3,9 @@
 # fc_payload.sh via systemd-run (PREFERRED — a brand-new transient unit inherits the system
 # manager's FULL caps [no CapBnd, no User=] → DAC_OVERRIDE+MAC_OVERRIDE; and it CANNOT cascade/
 # hang the HU, safe). All LOCAL (no :2021). fc_payload writes only the caps proof (fc_caps.txt). We
-# bundle its /var outputs into ONE phone-readable file for a robust pull.
+# bundle its /tmp outputs into ONE phone-readable file for a robust pull.
 set -u
-O=/var/opt/swmp/mbtk/fc; mkdir -p "$O" 2>/dev/null; chmod 777 "$O" 2>/dev/null
+O=/tmp/mbtk_fc; mkdir -p "$O" 2>/dev/null
 B=/tmp/artifacts; rm -rf "$B" 2>/dev/null; mkdir -p "$B" 2>/dev/null; chmod 777 "$B" 2>/dev/null
 PR="$O/premise.txt"; : > "$PR"
 {

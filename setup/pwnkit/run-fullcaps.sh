@@ -1,7 +1,7 @@
 #!/bin/bash
 # run-fullcaps.sh — ONE :2021 fire: pwnkit root -> pivot-fullcaps (systemd-run payload = FULL CAPS)
 # -> caps proof -> bundle pull to ~/mbtk_artifacts/fc.
-# Proves full caps AND writes /var/opt/swmp/mbtk/fc/fc_caps.txt on the HU (needed by run-channel.sh).
+# Proves full caps AND writes /tmp/mbtk_fc/fc_caps.txt on the HU (needed by run-channel.sh).
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/config.sh"
 OUT="${FC_OUT:-$HOME/mbtk_artifacts/fc}"; mkdir -p "$OUT"

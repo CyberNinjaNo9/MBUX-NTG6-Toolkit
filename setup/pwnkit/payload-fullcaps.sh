@@ -4,7 +4,7 @@
 # No RE dumps here — pull any file you want for reverse engineering deliberately, with utils/pull.sh.
 # Self-contained, exits 0 (clean oneshot). Does NOT nc anything itself.
 
-OUT=/var/opt/swmp/mbtk/fc
+OUT=/tmp/mbtk_fc
 mkdir -p "$OUT" 2>/dev/null
 
 # PROVE full caps — expect DAC_OVERRIDE(1)+MAC_OVERRIDE(32) present (CapEff ~ full).

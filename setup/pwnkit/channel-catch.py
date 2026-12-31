@@ -1,10 +1,10 @@
 import socket, time, base64, os, hashlib, re
 # channel-catch.py — Pi side of the root-channel uptime channel. Listens :4004, catches the full-caps
 # reverse shell root-channel dials back, and pulls the caps proof (fc_caps.txt + premise.txt) from
-# /var/opt/swmp/mbtk/fc over the channel. Leaves root-channel running (it's the uptime channel); only closes our socket.
+# /tmp/mbtk_fc over the channel. Leaves root-channel running (it's the uptime channel); only closes our socket.
 PORT=4004
 OUT=os.environ.get("FC_OUT",os.path.expanduser("~/mbtk_artifacts/fc"))
-SRC=os.environ.get("FC_SRC","/var/opt/swmp/mbtk/fc")
+SRC=os.environ.get("FC_SRC","/tmp/mbtk_fc")
 FILES=[  # (hu_filename, is_base64, out_name) — caps proof + premise only; RE files are pulled via utils/pull.sh
  ("fc_caps.txt",False,"fc_caps.txt"),
  ("premise.txt",False,"premise.txt"),
