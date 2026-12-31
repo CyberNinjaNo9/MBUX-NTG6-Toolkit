@@ -64,7 +64,13 @@ the `argc==0` OOB unpatched, (3) PwnKit itself unpatched — firmware that patch
 The build step flags a module-level break, but the target-side preconditions must be re-confirmed per
 firmware. Authorization is per-unit and independent of the code: use only on an NTG6 you are authorized to test.
 
-### At the car (Pi plugged into the HU USB, engine running — see [Network / safety](#network--safety))
+### At the car (engine running — see [Network / safety](#network--safety))
+Plug the Pi into the head unit's data USB port — **the same port you connect a phone to for wired
+CarPlay/Android Auto** (marked with the device/media icon, *not* a charge-only port). On most NTG6 cars
+it's in the center console / front armrest:
+
+![MBUX NTG6 center-console USB ports — use the data/media port (device icon on the left), the same one a phone uses for CarPlay](docs/usb-port.jpg)
+
 ```sh
 DETACH=1 bash ~/mbtk/setup/setup.sh   # forks, self-drives to STATE=READY, never blocks; logs to ~/mbtk_setup.log
 bash ~/mbtk/setup/status.sh           # STATE (STARTING…READY|FAILED:<step>) + recent log
