@@ -7,9 +7,8 @@ navigation on the instrument cluster.
 
 The toolkit runs **on a Raspberry Pi** 4B that acts as a USB (NCM) gadget to the head unit. Clone it into
 your home directory on the Pi (`~/mbtk`) and run everything from there. Any Linux single-board computer
-with USB device/OTG support and NCM gadget mode should work too — e.g. Raspberry Pi 5, CM5, or Zero 2 W.
-(A Pico 2W can't run the toolkit itself — it's a microcontroller with no Linux/`bash`/`python3` — but it
-could serve as the NCM gadget in a separate reimplementation.)
+with USB device/OTG support and NCM gadget mode works too — e.g. Raspberry Pi 5, CM5, or Zero 2 W. A
+microcontroller like the Pico 2W won't work: it has no Linux.
 
 **Why open source.** Head-unit mods are usually sold as opaque black boxes: you pay, you plug in, and
 you have no idea what got written to your car or how to undo it. This toolkit is the opposite — every
@@ -30,13 +29,13 @@ There are no guarantees and no warranty (see [License & contributing](#license--
 and no contributor is liable for any damage, data loss, or dealer visit that results.
 
 **Back up first.** Before applying any change, pull a copy of every file you're about to touch to
-somewhere safe *off* the head unit (e.g. the Pi or your computer — see `utils/pull.sh`). The scripts do
-keep on-HU backups for `revert`, but those live on the head unit itself; if it won't boot, an
-off-device copy is your only way back.
+somewhere safe *off* the head unit — the Pi or your computer, via `utils/pull.sh`. The scripts keep
+on-HU backups for `revert`, but those live on the head unit; if it won't boot, an off-device copy is
+your only way back.
 
 ## Part 1: Root
 Root is acquired by chaining two public exploits — **CVE-2021-4034** (PwnKit) and **CVE-2023-34404**
-(USB-import) — into a standing **full-caps root shell** (`CapEff=0x3fffffffff`, uid=0) that the HU
+(the GCF `:2021` injection) — into a standing **full-caps root shell** (uid 0) that the HU
 dials back to the Pi on `:4004` (the **root-channel**). It is deliberately **ephemeral** — a transient
 `systemd-run` unit that is gone on power-off, so there is no permanent backdoor on your HU. `setup/`
 makes **no** HU edits (link + shell only). Go through this before any modification.
@@ -63,21 +62,17 @@ The two PwnKit artifacts (`pwnkit-gconv.so` — the evil gconv module; `pwnkit-l
 ```sh
 bash ~/mbtk/setup/pwnkit/src/build_pwnkit.sh   # aarch64-linux-gnu-gcc, falls back to cc on a native-aarch64 Pi
 ```
-The build self-verifies the module exports `gconv`+`gconv_init` and carries **zero** glibc dependency /
-GNU-property notes — the freestanding build is what makes it glibc-version-agnostic — and it refuses to emit
-a module an old glibc's converter path would reject.
+The build verifies the module and refuses to emit a bad one; the how and why are in
+[src/README](setup/pwnkit/src/README.md).
 
-**Portability:** the source has no per-unit fingerprint — it keys on *firmware*, not vehicle identity.
-Same firmware level (FUP4 `ntg6-fu4-v0.905.x`, polkit 0.112, glibc 2.21) is expected to transfer
-directly. A different FUP/firmware is a per-firmware question and needs all three still true on the
-target: (1) the `:2021` GCF entry open (CVE-2023-34404, the uid1013 foothold), (2) `pkexec` present with
-the `argc==0` OOB unpatched, (3) PwnKit itself unpatched — firmware that patched either breaks the chain.
-The build step flags a module-level break, but the target-side preconditions must be re-confirmed per
-firmware. Authorization is per-unit and independent of the code: use only on an NTG6 you are authorized to test.
+**Portability:** the exploit keys on *firmware*, not vehicle identity. The same firmware level transfers
+directly; a different FUP/firmware must be re-checked — see [src/README](setup/pwnkit/src/README.md).
+Use only on an NTG6 you are authorized to test.
 
-### At the car (engine running — see [Network / safety](#network--safety))
-Plug the Pi into the head unit's data USB port — **the same port you connect a phone to for wired
-CarPlay/Android Auto** (marked with the device/media icon, *not* a charge-only port). On most NTG6 cars
+### At the car
+Engine running — see [Network / safety](#network--safety). Plug the Pi into the head unit's data USB
+port — **the same port you connect a phone to for wired
+CarPlay/Android Auto** — marked with the device/media icon, *not* a charge-only port. On most NTG6 cars
 it's in the center console / front armrest:
 
 ![MBUX NTG6 center-console USB ports — use the data/media port (device icon on the left), the same one a phone uses for CarPlay](docs/usb-port.jpg)
@@ -87,23 +82,16 @@ DETACH=1 bash ~/mbtk/setup/setup.sh   # forks, self-drives to STATE=READY, never
 bash ~/mbtk/setup/status.sh           # STATE (STARTING…READY|FAILED:<step>) + recent log
 ```
 Once **READY**, a live full-caps root shell is dialing `:4004` — the `utils/` and `mods/` ride it.
-`setup.sh` auto-detects to minimise `:2021` fires: reuse a live channel = **0** (PROBE); WARM ≈ 1;
-COLD ≈ 3-5. `WARM=1`/`COLD=1` force either. Every step is hard-timeout-bounded — it never hangs.
+`setup.sh` self-drives to READY, hard-timeout-bounded at every step so it never hangs, and minimises the
+scarce `:2021` fires automatically (see [Best Practices](#best-practices-read-before-a-live-session)).
 
 Outputs land under `~` on the Pi: artifacts in `~/mbtk_artifacts`, the audit log in `~/mbtk_changelog`,
 setup progress in `~/mbtk_setup.log` / `~/mbtk_state`.
 
 ### The chain (`setup/`)
-- `ncm/` — USB gadget + link layer: `gadget-up.sh`, `preflight.sh` (readiness + ARP-pin, never touches
-  `:2021`), `arp-recover.sh` (relearn HU MAC after a reset — never bounce), `link-wait.sh`.
-- `gcf/` — the single `:2021` injection: `open-dialback.sh`, `payloads/` (reverse-shell + whitelist
-  `.nonl`). Post-root SysAct/DLT reads live in `utils/`, since they run over `:4004`, not `:2021`.
-- `pwnkit/` — escalation to full caps: `run-channel.sh` / `run-fullcaps.sh`, `escalate-driver.py`,
-  `pivot-*.sh`, `channel-catch.py`, `bin/` (pwnkit launcher + gconv module).
-
-**Rules:** never fire `:2021` by hand; never raw-`nc`-probe the root-channel (hangs it) — let `setup.sh`
-drive. Any HU reset reboots the bus-powered Pi → re-run `setup.sh`; never UDC-bounce a cold-booted HU.
-See [Best Practices](#best-practices-read-before-a-live-session) for the full playbook.
+`setup.sh` drives the whole chain: USB link (`ncm/`) → `:2021` injection (`gcf/`) → PwnKit escalation
+(`pwnkit/`). You don't call these by hand — read [Best Practices](#best-practices-read-before-a-live-session)
+before a live session.
 
 ## Part 2: Fullscreen CarPlay
 This part assumes you already have CarPlay enabled. It does **not** update variant coding (often called
@@ -111,7 +99,7 @@ This part assumes you already have CarPlay enabled. It does **not** update varia
 variant coding is feasible but out of scope here.
 
 Makes wired CarPlay **fill the 1920×720 panel** instead of the 1280×708 pillarboxed window.
-**BuildID-gated** — offsets are valid only for RemoteUI BuildID `54eb50bd…` (md5 `efd5f66e`). On any
+**BuildID-gated** — offsets are valid only for RemoteUI BuildID `54eb50bd…`. On any
 other build, the scripts abort on a byte mismatch, so no patch is applied blindly.
 
 Check [RECIPE.md](mods/carplay-fullscreen/RECIPE.md) if the script bails out due to mismatch, which can happen if your HU build is other than FUP4 (`ntg6-fu4-v0.905.x`, "E905"), and adjust accordingly.
@@ -124,13 +112,12 @@ CarPlay geometry has **two independent halves** that must agree on aspect (panel
 | **A — ini** | `carplay25.ini [Screen] PhysicalWidth 195→288` (keep `PhysicalHeight=108`) | the **stream** iOS renders: 1920×720, aspect **8:3** | **squeezed and boxed** (wide stream crammed into the narrow window) |
 | **B — binary** | RemoteUI ELF selector `1280×708 → 1920×720` (2 MOVZ literals) | the **window** on the panel | **window fills the panel** (stream may already be fine — untested without A) |
 
-A+B → window 1920×720 and stream 1920×720 are both **8:3** → the HU stretch-to-fill scales uniformly →
-**fills the panel, no squeeze, no box.** (Keep `PhysicalHeight=108`: the regen sentinel is height-keyed;
-changing only width avoids an ini regen that would wipe the edit.)
+A+B put window and stream both at **8:3**, so it fills the panel with no squeeze or box. Keep
+`PhysicalHeight=108` — changing only the width avoids an ini regen that would wipe the edit.
 
 **Which levers you actually need:** lever **B (the binary patch) is mandatory** — without it the window
 stays 1280×708. Lever **A (the ini)** was applied alongside B on the test vehicle and the pair is
-confirmed working; whether B *alone* is enough (the stream filling correctly without the ini edit) is
+confirmed working; whether B *alone* is enough — the stream filling correctly without the ini edit — is
 **untested**. If you try B-only, a PR confirming the result is welcome.
 
 The same concept should carry into Android (the patch site differs), but I don't have an Android phone to test — feel free to open a PR if you figure it out.
@@ -148,25 +135,14 @@ bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh revert    # undo everything (b
 ```
 
 ### What each mode does
-- **`ini`** — inode-safe edit of `carplay25.ini` (backup → `carplay25.ini.bak`, awk-rewrite PhysicalWidth,
-  `cat>` in place, restart RemoteUI). Lives on writable `/var`, persistent on its own.
-- **`test`** — patches a **`/tmp` copy** of RemoteUI (exec-capable tmpfs), replicates its
-  `security.capability` xattr, `mount --bind`s it over the real binary, restarts. On-disk `/opt` stays
-  pristine; **reverts on reboot/umount**. The safe "prove it before committing" step.
-- **`persist`** — the permanent on-disk write: umount any bind → `mount -o remount,rw /dev/mmcblk0p2 /`
-  (**device-explicit**) + **verify-writable gate** → `cp`+cap-replicate+patch `RemoteUI.new` → verify →
-  **atomic `mv -f`** (crash-safe) → remount ro → restart → **auto-rollback** to `RemoteUI.orig` if it
-  won't start.
-- **`revert`** — drops the bind, restores `RemoteUI.orig` (+ its file-caps) on-disk if patched, restores
-  the ini.
+- **`ini`** — apply lever A: edit `carplay25.ini` on writable `/var` (backed up first), restart RemoteUI. Persistent on its own.
+- **`test`** — apply lever B non-persistently via a bind-mount; on-disk `/opt` stays pristine and it reverts on reboot. The safe "prove it first" step.
+- **`persist`** — apply lever B on-disk permanently, with auto-rollback if RemoteUI won't start.
+- **`revert`** — undo everything (bind + on-disk + ini) back to stock.
 
-### Files & constants
-- `fullscreen.sh` — orchestrator (injects constants from `config.sh`, prepends `utils/hu-lib.sh`, runs
-  via `utils/hu-run.sh`); `hu_*.sh` — the HU-side logic per mode.
-- `mods/carplay-fullscreen/config.sh` — BuildID-specific constants; sources the shared `setup/config.sh`:
-  - `RUI=/opt/remoteui/bin/RemoteUI`, BuildID `54eb50bd…`, stock md5 `efd5f66e`, patched md5 `534dee22`.
-  - `0x461bb4` (4594612): `01a08052`→`01f08052` (W 1280→1920). `0x461bbc` (4594620): `81588052`→`015a8052` (H 708→720).
-  - `carplay25.ini` PhysicalWidth `195`→`288`; backups in `/var/opt/swmp/mbtk/fs/`.
+### Files
+- `fullscreen.sh` — orchestrator; `hu_*.sh` — the HU-side logic per mode.
+- `config.sh` — the BuildID-specific constants (offsets, bytes, md5s, paths); sources the shared `setup/config.sh`.
 
 ### Safety
 - BuildID + original-byte verified before any write; aborts on mismatch, so no patch is applied blindly.
