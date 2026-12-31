@@ -18,6 +18,11 @@ bytes it patches (and the backups it keeps), confirm the result on your own unit
 Nothing is hidden and nothing phones home — you own the car, so you should be able to see and trust
 every change made to it.
 
+Once you have a root shell, you can read and patch **any** component on the head unit — which
+is precisely what puts features like wireless CarPlay/Android Auto and turn-by-turn navigation on the
+instrument cluster within reach. With root solved, fullscreen CarPlay is just the first mod built on top. If you reverse-engineer something
+new, feel free to open a PR with your mod.
+
 Disclaimer: modifying head-unit software could risk bricking the head unit, which may or may not be
 recoverable by a dealer. Proceed only if you understand what each step does and accept the risk — read
 the scripts first (that's the whole point of this being open), and don't run anything you can't explain.
@@ -184,6 +189,15 @@ bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh revert    # undo everything (b
   file-caps and the service is exec-denied — see `utils/hu-lib.sh:hu_replicate_caps`.
 - **No firmware restore on this HU** → every change is logged (`utils/record.sh`) and reversible
   (backups on HU `/var`, kept as the revert source).
+
+## Tested environment
+Known-good setups. **Add yours via PR** — a row here (vehicle, HU firmware, RemoteUI build, result)
+helps others gauge compatibility and tells porters whether the stock CarPlay offsets apply to their
+build (if not, see [RECIPE.md](mods/carplay-fullscreen/RECIPE.md)). A handle is fine; no VIN/plate.
+
+| Vehicle | HU / firmware | RemoteUI build | Pi | CarPlay fullscreen |
+|---|---|---|---|---|
+| 2020 GLE | NTG6 / HU6, FUP4 `ntg6-fu4-v0.905.x` | `54eb50bd…` (md5 `efd5f66e`) | Pi 4B, Raspbian 11 | Enabled with both carplay25.ini edit and RemoteUI patch. Unclear if the ini change was necessary. |
 
 ## Network / safety
 - HU `192.168.42.1`, Pi `192.168.42.50`, root-channel `:4004`, GCF inject `:2021`. (`:8081` is firewalled.)
