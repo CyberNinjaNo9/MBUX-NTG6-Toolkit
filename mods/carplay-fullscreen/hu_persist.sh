@@ -22,7 +22,9 @@ mv -f "$NEW" "$TGT"; sync; hu_remount_ro
 echo "on-disk md5=$(md5sum "$TGT"|cut -d' ' -f1) (want $RUI_MD5_PATCHED) bytes @off1=$(hu_rb "$TGT" "$FS_OFF1") @off2=$(hu_rb "$TGT" "$FS_OFF2")"
 # 6. restart + verify; auto-rollback to stock (cap-preserved) if it won't come up
 hu_svc_restart remoteui.service
-if [ "$(systemctl is-active remoteui.service 2>&1)" != active ]; then
+# poll is-active (slow-starting RemoteUI can still be "activating" at a fixed check -> spurious rollback)
+_act=""; i=0; while [ "$i" -lt 30 ]; do _act=$(systemctl is-active remoteui.service 2>&1); [ "$_act" = active ] && break; sleep 2; i=$((i+1)); done
+if [ "$_act" != active ]; then
   echo "!! RemoteUI NOT ACTIVE after patch -> AUTO-ROLLBACK to stock"
   hu_remount_rw >/dev/null; cp "$ORIG" "$TGT"; [ -n "$CAPV" ] && setfattr -n security.capability -v "$CAPV" "$TGT" 2>/dev/null; sync; hu_remount_ro
   hu_svc_restart remoteui.service; echo "post-rollback md5=$(md5sum "$TGT"|cut -d' ' -f1)"

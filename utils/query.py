@@ -58,9 +58,15 @@ def run(c, cmd, tag, dl=30):
 def push(c, local, hu):
     data = base64.b64encode(open(local, "rb").read()).decode()
     c.sendall(f"rm -f {hu}.b64\n".encode()); time.sleep(0.3)
-    old = c.gettimeout(); c.settimeout(180); CH = 4000
+    old = c.gettimeout(); c.settimeout(180); CH = 4000; n = 0
     for i in range(0, len(data), CH):
-        c.sendall((f"echo -n '{data[i:i+CH]}' >> {hu}.b64\n").encode()); time.sleep(0.04)
+        c.sendall((f"echo -n '{data[i:i+CH]}' >> {hu}.b64\n").encode()); time.sleep(0.04); n += 1
+        if n % 40 == 0:  # drain the shell's echoed acks so a big push (607KB probe) can't fill the buffer
+            c.settimeout(0.3)
+            try:
+                while c.recv(65536): pass
+            except Exception: pass
+            c.settimeout(180)
     c.settimeout(old or 5)
     return run(c, f"base64 -d {hu}.b64 > {hu}; chmod +x {hu}; wc -c {hu}", "push")
 

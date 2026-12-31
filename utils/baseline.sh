@@ -4,5 +4,6 @@
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/setup/config.sh"
 sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 1
-PORT="$PORT" WAIT="${WAIT:-90}" MBTK_CHANGELOG="${MBTK_CHANGELOG:-$HOME/mbtk_changelog}" python3 -I "$KIT/utils/baseline.py"
-echo "baseline.sh rc=$? (audit log: ${MBTK_CHANGELOG:-$HOME/mbtk_changelog})"
+PORT="$PORT" WAIT="${WAIT:-90}" MBTK_CHANGELOG="${MBTK_CHANGELOG:-$HOME/mbtk_changelog}" python3 -I "$KIT/utils/baseline.py"; rc=$?
+echo "baseline.sh rc=$rc (audit log: ${MBTK_CHANGELOG:-$HOME/mbtk_changelog})"
+exit "$rc"

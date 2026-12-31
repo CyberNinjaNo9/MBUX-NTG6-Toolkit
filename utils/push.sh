@@ -13,9 +13,9 @@ B64="$(base64 -w0 "$LOCAL")"
 echo "push: $LOCAL ($SZ B, md5 $LMD5) -> HU:$DEST"
 # HU-side: make the dest dir, decode, report md5. (hu-run re-encodes this whole script — fine for small files.)
 HMD5=$(printf '%s\n' \
-  "mkdir -p \"\$(dirname $DEST)\" 2>/dev/null" \
-  "printf %s '$B64' | base64 -d > $DEST" \
-  "echo PUSHED_md5=\$(md5sum $DEST 2>/dev/null | cut -d' ' -f1)" \
+  "mkdir -p \"\$(dirname \"$DEST\")\" 2>/dev/null" \
+  "printf %s '$B64' | base64 -d > \"$DEST\"" \
+  "echo PUSHED_md5=\$(md5sum \"$DEST\" 2>/dev/null | cut -d' ' -f1)" \
   | TAG=push bash "$KIT/utils/hu-run.sh" | grep -a 'PUSHED_md5=' | sed 's/.*PUSHED_md5=//' | tr -d ' \r')
 echo "push: HU md5=$HMD5"
 if [ "$HMD5" = "$LMD5" ]; then echo "push: OK (md5 match)"; exit 0

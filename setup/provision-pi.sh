@@ -29,6 +29,8 @@ grep -q 'libcomposite' /etc/modules 2>/dev/null && echo "  libcomposite in /etc/
 echo "-- 3. toolkit placement --"
 echo "  recommended: this tree lives under /home/$USER/ and is reachable as \$TKIT ($TKIT)"
 chmod +x "$SETUP"/*.sh "$SETUP"/ncm/*.sh "$SETUP"/gcf/*.sh "$SETUP"/pwnkit/*.sh "$SETUP"/pwnkit/src/*.sh "$TKIT"/utils/*.sh "$TKIT"/mods/*/*.sh 2>/dev/null
+# config.sh files are sourced, not executed — keep them non-exec so provisioning leaves no git mode diff
+chmod a-x "$SETUP"/config.sh "$TKIT"/mods/*/config.sh 2>/dev/null
 echo "  marked scripts executable"
 
 echo "-- 4. exploit-artifact + preflight check (no car needed for this part) --"
