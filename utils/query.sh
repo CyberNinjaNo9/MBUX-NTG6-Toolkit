@@ -11,17 +11,22 @@
 # Daimler thrift-LISA; probe hexdumps so a LISA-envelope NAK is visible. getSubsystem/
 # getSubsystemActivationState are server-side OperationNotImplemented — don't use them.
 set -u
+_PORT_OVERRIDE="${PORT:-}"
 KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/setup/config.sh"
-[ "$#" -ge 1 ] || { echo "usage: query.sh ids | dlt | raw --method NAME [--arg-i32 N]"; exit 2; }
-mode="$1"; sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 1
+[ -n "$_PORT_OVERRIDE" ] && PORT="$_PORT_OVERRIDE"
+BIND_HOST="${BIND_HOST:-0.0.0.0}"
+[ "$#" -ge 1 ] || { echo "usage: query.sh ids | dlt | raw --method NAME [--arg-i32 N]" >&2; exit 2; }
+mode="$1"
 case "$mode" in
   dlt)
-    PORT="$PORT" WAIT="${WAIT:-90}" python3 -I "$KIT/utils/dlt_grep.py" ;;
+    if sudo -n fuser -k "${PORT}/tcp" >/dev/null 2>&1 || fuser -k "${PORT}/tcp" >/dev/null 2>&1; then sleep 1; fi
+    PORT="$PORT" BIND_HOST="$BIND_HOST" WAIT="${WAIT:-90}" python3 -I "$KIT/utils/dlt_grep.py" ;;
   ids|raw)
-    PROBE="$KIT/utils/thrift_probe"
-    [ -x "$PROBE" ] || { echo "probe not built -> bash $KIT/utils/build-probe.sh (on the Pi)"; exit 3; }
-    PORT="$PORT" PROBE="$PROBE" WAIT="${WAIT:-90}" SOCKET="${SOCKET:-}" python3 -I "$KIT/utils/query.py" "$@" ;;
-  *) echo "usage: query.sh ids | dlt | raw --method NAME [--arg-i32 N]"; exit 2 ;;
+    PROBE="${PROBE:-$KIT/utils/thrift_probe}"
+    [ -x "$PROBE" ] || { echo "probe not built -> bash $KIT/utils/build-probe.sh (on the Pi)" >&2; exit 3; }
+    if sudo -n fuser -k "${PORT}/tcp" >/dev/null 2>&1 || fuser -k "${PORT}/tcp" >/dev/null 2>&1; then sleep 1; fi
+    PORT="$PORT" BIND_HOST="$BIND_HOST" PROBE="$PROBE" WAIT="${WAIT:-90}" SOCKET="${SOCKET:-}" python3 -I "$KIT/utils/query.py" "$@" ;;
+  *) echo "usage: query.sh ids | dlt | raw --method NAME [--arg-i32 N]" >&2; exit 2 ;;
 esac
 rc=$?
 echo "query.sh rc=$rc (root-channel still up — reconnect: nc -l -p $PORT)"

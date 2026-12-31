@@ -18,7 +18,28 @@ hu_remount_rw(){
   if touch /.mbtk_wtest 2>/dev/null; then rm -f /.mbtk_wtest; echo WRITABLE_OK; else echo WRITABLE_FAIL; fi
 }
 # hu_remount_ro -> restore root to read-only (do this IMMEDIATELY after the write; keep the rw window minimal)
-hu_remount_ro(){ sync; mount -o remount,ro "$ROOT_DEV" / >/dev/null 2>&1; echo "remount-ro rc=$?"; }
+hu_remount_ro(){
+  sync
+  mount -o remount,ro "$ROOT_DEV" / >/dev/null 2>&1
+  _ro_rc=$?
+  _ro_opts=$(awk -v dev="$ROOT_DEV" '
+    $2 == "/" && $3 != "rootfs" {
+      if ($1 == dev) exact = $4
+      if (!fallback) fallback = $4
+    }
+    END { print (exact != "" ? exact : fallback) }
+  ' "${PROC_MOUNTS:-/proc/mounts}" 2>/dev/null)
+  case ",$_ro_opts," in
+    *,ro,*) _ro_ok=1 ;;
+    *) _ro_ok=0 ;;
+  esac
+  if [ "$_ro_rc" -eq 0 ] && [ "$_ro_ok" -eq 1 ]; then
+    echo "remount-ro rc=0 (verified ro)"
+    return 0
+  fi
+  echo "remount-ro FAIL rc=$_ro_rc opts=${_ro_opts:-unknown}"
+  return 1
+}
 
 # hu_replicate_caps SRC DST -> copy the security.capability xattr (file capabilities) SRC->DST.
 # MANDATORY when staging a copy of a cap-bearing system binary (e.g. RemoteUI runs as User=remoteui via
@@ -39,7 +60,26 @@ hu_replicate_smack(){
 }
 
 # hu_patch4 FILE OFFSET B64 -> write the 4 bytes (base64) at byte OFFSET, in place (conv=notrunc).
-hu_patch4(){ printf %s "$3" | base64 -d | dd of="$1" bs=1 seek="$2" conv=notrunc 2>/dev/null; sync; }
+hu_patch4(){
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || return 1
+  _p4_tmp="/tmp/.mbtk_p4_$$"
+  if ! printf '%s' "$3" | base64 -d > "$_p4_tmp" 2>/dev/null; then
+    rm -f "$_p4_tmp"
+    return 1
+  fi
+  _p4_sz=$(wc -c < "$_p4_tmp" 2>/dev/null | tr -d ' \t\r\n')
+  if [ "$_p4_sz" != "4" ]; then
+    rm -f "$_p4_tmp"
+    return 1
+  fi
+  if ! dd if="$_p4_tmp" of="$1" bs=1 seek="$2" count=4 conv=notrunc 2>/dev/null; then
+    rm -f "$_p4_tmp"
+    return 1
+  fi
+  rm -f "$_p4_tmp"
+  sync
+  return 0
+}
 
 # hu_svc_restart UNIT [sleep] -> restart a systemd unit and report is-active
 hu_svc_restart(){ systemctl restart "$1" >/dev/null 2>&1; sleep "${2:-12}"; echo "$1 is-active=$(systemctl is-active "$1" 2>&1)"; }

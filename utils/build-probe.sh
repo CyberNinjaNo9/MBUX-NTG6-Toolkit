@@ -9,7 +9,7 @@ if ! command -v "$CC" >/dev/null 2>&1; then
   echo "WARNING: $CC not found (apt install gcc-aarch64-linux-gnu). Falling back to gcc ($(gcc -dumpmachine)) — probably 32-bit, may NOT run on the HU."
   CC=gcc
 fi
-"$CC" -static -O2 -o thrift_probe thrift_probe.c
+"$CC" -Wall -Wextra -static -O2 -o thrift_probe thrift_probe.c
 chmod +x thrift_probe
 echo "built with: $CC"
 file thrift_probe 2>/dev/null || true
