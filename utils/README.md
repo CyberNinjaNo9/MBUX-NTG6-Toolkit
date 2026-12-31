@@ -5,41 +5,51 @@ md5-verified and echo-immune.
 
 ## Tools
 
-- **`hu-run.sh`** — the workhorse: run a HU-side script and get clean output. Base64-pushes the script,
-  runs it to a `/tmp` file, then pulls that file md5-verified — immune to interactive-shell echo/pty
-  mangling. `echo 'cmd' | bash utils/hu-run.sh` or `bash utils/hu-run.sh script.sh`
-  (env: `TIMEOUT`, `RETRIES`, `TAG`).
-
-- **`pull.sh` / `pull.py`** — md5-verified, auto-retry, bounded HU→Pi file pull → `~/mbtk_artifacts/`.
-  For a whole directory, list it first with `hu-run` (`find DIR -type f`) then pass the paths.
-
-- **`push.sh`** — md5-verified Pi→HU **small-file** push (configs/scripts). Warns on large files —
-  never echo-push a big binary (it wedges the channel).
-
-- **`hu-lib.sh`** — HU-side shell helpers (not run on the Pi). Prepend to a HU-side script before
-  `hu-run`: `hu_rb` (read 4 bytes hex), `hu_remount_rw` / `hu_remount_ro`, `hu_replicate_caps`,
-  `hu_patch4` (dd a 4-byte base64 patch), `hu_svc_restart`.
-
-- **`record.sh`** — append a timestamped entry to the audit changelog (`~/mbtk_changelog/CHANGES.log`).
-  Use it for any manual HU change — no firmware restore exists, so document everything.
-
-- **`baseline.sh`** (+ `baseline.py`) — one-shot pre-change snapshot of HU state (coding, transient
-  units, mounts) to the audit log; run it before a change so you can diff after.
-
-- **`query.sh`** (+ `query.py` / `dlt_grep.py`) — live SysAct reads over the root-channel (`:4004`,
-  **not** `:2021`): `ids` (activated list, via the thrift probe) or `dlt` (TOS-merge grep). One-time:
-  `bash utils/build-probe.sh` builds the aarch64 `thrift_probe` from `thrift_probe.c`.
-
-## Patterns
+**`hu-run.sh`** — the workhorse: run a HU-side script and get clean output. Base64-pushes the script,
+runs it to a `/tmp` file, then pulls that file md5-verified — immune to interactive-shell echo/pty
+mangling (env: `TIMEOUT`, `RETRIES`, `TAG`).
 ```sh
-# run arbitrary HU logic cleanly:
-echo 'md5sum /opt/remoteui/bin/RemoteUI; grep ^PhysicalWidth= /var/opt/remoteui/configuration/CarPlay/carplay25.ini' | bash utils/hu-run.sh
+echo 'id; uname -a' | bash utils/hu-run.sh      # one-liner
+bash utils/hu-run.sh my_hu_script.sh            # or a script file
+```
 
-# a HU-side script that uses the helpers (remount, read bytes, patch):
+**`pull.sh` / `pull.py`** — md5-verified, auto-retry, bounded HU→Pi file pull → `~/mbtk_artifacts/`.
+For a whole directory, list it first with `hu-run` (`find DIR -type f`) then pass the paths.
+```sh
+bash utils/pull.sh /opt/remoteui/bin/RemoteUI /etc/airplay.conf
+```
+
+**`push.sh`** — md5-verified Pi→HU **small-file** push (configs/scripts). Warns on large files —
+never echo-push a big binary (it wedges the channel).
+```sh
+bash utils/push.sh ./carplay25.ini /var/opt/remoteui/configuration/CarPlay/carplay25.ini
+```
+
+**`hu-lib.sh`** — HU-side shell helpers (not run on the Pi): `hu_rb` (read 4 bytes hex),
+`hu_remount_rw` / `hu_remount_ro`, `hu_replicate_caps`, `hu_patch4` (dd a 4-byte base64 patch),
+`hu_svc_restart`. Prepend it to a HU-side script, then run through `hu-run`.
+```sh
 cat utils/hu-lib.sh my_hu_script.sh | TAG=mine bash utils/hu-run.sh
+```
 
-# pull several files md5-clean:
-bash utils/pull.sh /etc/airplay.conf /opt/remoteui/lib/libconn_carplay.so
+**`record.sh`** — append a timestamped entry to the audit changelog (`~/mbtk_changelog/CHANGES.log`).
+Use it for any manual HU change — no firmware restore exists, so document everything.
+```sh
+bash utils/record.sh PATCH "RemoteUI window selector 1280x708 -> 1920x720"
+```
+
+**`baseline.sh`** (+ `baseline.py`) — one-shot pre-change snapshot of HU state (coding, transient
+units, mounts) to the audit log; run it before a change so you can diff after.
+```sh
+bash utils/baseline.sh
+```
+
+**`query.sh`** (+ `query.py` / `dlt_grep.py`) — live SysAct reads over the root-channel (`:4004`,
+**not** `:2021`): `ids` (activated list, via the thrift probe) or `dlt` (TOS-merge grep).
+```sh
+bash utils/build-probe.sh     # one-time: build the aarch64 thrift probe
+bash utils/query.sh ids       # live activated-subsystem list
+bash utils/query.sh dlt       # capable/abort lines from SysAct's DLT log
 ```
 
 ## Don't
