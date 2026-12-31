@@ -25,8 +25,8 @@ new, feel free to open a PR with your mod.
 
 Disclaimer: modifying head-unit software could risk bricking the head unit, which may or may not be
 recoverable by a dealer. Proceed only if you understand what each step does and accept the risk — read
-the scripts first (that's the whole point of this being open), and don't run anything you can't explain.
-There are no guarantees and no warranty (see the license); it's your vehicle and your responsibility,
+the scripts first — being able to is the whole point of this being open — and don't run anything you can't explain.
+There are no guarantees and no warranty (see [License & contributing](#license--contributing)); it's your vehicle and your responsibility,
 and no contributor is liable for any damage, data loss, or dealer visit that results.
 
 **Back up first.** Before applying any change, pull a copy of every file you're about to touch to
@@ -41,14 +41,20 @@ dials back to the Pi on `:4004` (the **root-channel**). It is deliberately **eph
 `systemd-run` unit that is gone on power-off, so there is no permanent backdoor on your HU. `setup/`
 makes **no** HU edits (link + shell only). Go through this before any modification.
 
+### Privilege tiers
+Two tiers are reachable with the scripts:
+
+| Tier | What it can do | How to get there |
+|---|---|---|
+| **Non-root shell** — uid 1013 (the GCF service user) | read what uid 1013 can read; stage files to `/tmp` | `gcf/open-dialback.sh` fires `reverse-shell.nonl` and catches the shell the HU dials to Pi `:4004` |
+| **Full-caps root** — uid 0, `CapEff=0x3fffffffff` | read/patch **anything** — all caps bypass DAC **and** SMACK, including the read-only, SMACK-guarded `/opt/remoteui` | `setup.sh` → READY, which leaves this shell dialing `:4004` |
+
 ### One-time (fresh Pi)
 ```sh
 git clone <repo-url> ~/mbtk
 bash ~/mbtk/setup/provision-pi.sh   # deps (python3, nc, base64, ip, attr/getfattr…), dwc2 gadget, artifact check
 # if it says so: add 'dtoverlay=dwc2' to /boot/firmware/config.txt and reboot
 ```
-Also needs: passwordless `sudo`, and the pwnkit binaries **built** (see next — `setup/pwnkit/bin/` is
-not shipped).
 
 #### Build the pwnkit binaries
 The two PwnKit artifacts (`pwnkit-gconv.so` — the evil gconv module; `pwnkit-launcher` — re-execs
@@ -58,7 +64,7 @@ The two PwnKit artifacts (`pwnkit-gconv.so` — the evil gconv module; `pwnkit-l
 bash ~/mbtk/setup/pwnkit/src/build_pwnkit.sh   # aarch64-linux-gnu-gcc, falls back to cc on a native-aarch64 Pi
 ```
 The build self-verifies the module exports `gconv`+`gconv_init` and carries **zero** glibc dependency /
-GNU-property notes (the freestanding build is what makes it glibc-version-agnostic); it refuses to emit
+GNU-property notes — the freestanding build is what makes it glibc-version-agnostic — and it refuses to emit
 a module an old glibc's converter path would reject.
 
 **Portability:** the source has no per-unit fingerprint — it keys on *firmware*, not vehicle identity.
@@ -91,7 +97,7 @@ setup progress in `~/mbtk_setup.log` / `~/mbtk_state`.
 - `ncm/` — USB gadget + link layer: `gadget-up.sh`, `preflight.sh` (readiness + ARP-pin, never touches
   `:2021`), `arp-recover.sh` (relearn HU MAC after a reset — never bounce), `link-wait.sh`.
 - `gcf/` — the single `:2021` injection: `open-dialback.sh`, `payloads/` (reverse-shell + whitelist
-  `.nonl`). (Post-root SysAct/DLT reads live in `utils/` — they run over `:4004`, not `:2021`.)
+  `.nonl`). Post-root SysAct/DLT reads live in `utils/`, since they run over `:4004`, not `:2021`.
 - `pwnkit/` — escalation to full caps: `run-channel.sh` / `run-fullcaps.sh`, `escalate-driver.py`,
   `pivot-*.sh`, `channel-catch.py`, `bin/` (pwnkit launcher + gconv module).
 
@@ -106,7 +112,7 @@ variant coding is feasible but out of scope here.
 
 Makes wired CarPlay **fill the 1920×720 panel** instead of the 1280×708 pillarboxed window.
 **BuildID-gated** — offsets are valid only for RemoteUI BuildID `54eb50bd…` (md5 `efd5f66e`). On any
-other build the scripts abort on a byte mismatch (never patch blind).
+other build, the scripts abort on a byte mismatch, so no patch is applied blindly.
 
 Check [RECIPE.md](mods/carplay-fullscreen/RECIPE.md) if the script bails out due to mismatch, which can happen if your HU build is other than FUP4 (`ntg6-fu4-v0.905.x`, "E905"), and adjust accordingly.
 
@@ -163,7 +169,7 @@ bash ~/mbtk/mods/carplay-fullscreen/fullscreen.sh revert    # undo everything (b
   - `carplay25.ini` PhysicalWidth `195`→`288`; backups in `/var/opt/swmp/mbtk/fs/`.
 
 ### Safety
-- BuildID + original-byte verified before any write; aborts on mismatch (never patches blind).
+- BuildID + original-byte verified before any write; aborts on mismatch, so no patch is applied blindly.
 - `test` touches nothing on-disk; `persist` keeps the rw window to a single atomic `mv` and auto-rolls
   back. `RemoteUI.orig` + `carplay25.ini.bak` on HU `/var` are the revert sources (survive reboot).
   No firmware restore exists — `revert` is the recovery path.
@@ -195,9 +201,9 @@ Known-good setups. **Add yours via PR** — a row here (vehicle, HU firmware, Re
 helps others gauge compatibility and tells porters whether the stock CarPlay offsets apply to their
 build (if not, see [RECIPE.md](mods/carplay-fullscreen/RECIPE.md)). A handle is fine; no VIN/plate.
 
-| Vehicle | HU / firmware | RemoteUI build | Pi | CarPlay fullscreen |
-|---|---|---|---|---|
-| 2020 GLE | NTG6 / HU6, FUP4 `ntg6-fu4-v0.905.x` | `54eb50bd…` (md5 `efd5f66e`) | Pi 4B, Raspbian 11 | Enabled with both carplay25.ini edit and RemoteUI patch. Unclear if the ini change was necessary. |
+| Vehicle | HU / firmware | System version | RemoteUI build | Pi | CarPlay fullscreen |
+|---|---|---|---|---|---|
+| 2020 GLE | NTG6 / HU6, FUP4 `ntg6-fu4-v0.905.x` | `apilevel/ntg6/081` | `54eb50bd…` (md5 `efd5f66e`) | Pi 4B, Raspbian 11 | Enabled with both carplay25.ini edit and RemoteUI patch. Unclear if the ini change was necessary. |
 
 ## Network / safety
 - HU `192.168.42.1`, Pi `192.168.42.50`, root-channel `:4004`, GCF inject `:2021`. (`:8081` is firewalled.)

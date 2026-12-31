@@ -53,6 +53,6 @@ bash utils/query.sh dlt       # capable/abort lines from SysAct's DLT log
 ```
 
 ## Don't
-- Don't raw-`nc`-probe `:4004` to "check the channel" — it hangs it (see Best Practices in the top-level README).
+- Don't raw-`nc`-probe `:4004` to "check the channel" — it hangs it (see [Best Practices](../README.md#best-practices-read-before-a-live-session)).
 - Don't push binaries >~200 KB inline — there's no large-binary transfer path yet, so split them or stage another way.
 - Don't `sed -i` an HU file — use backup + `cat NEW > TARGET` (keeps inode/owner/mode/SMACK).

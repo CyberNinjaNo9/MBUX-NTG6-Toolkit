@@ -1,8 +1,8 @@
 # RECIPE — porting the fullscreen CarPlay patch to a DIFFERENT RemoteUI build
 
 The scripts in this folder are **BuildID-gated**: the offsets and bytes in `mods/carplay-fullscreen/config.sh` are
-valid *only* for our RemoteUI (`BuildID 54eb50bd…`, stock md5 `efd5f66e…`). On any other build the
-`hu_*` scripts abort on the md5/byte mismatch — **by design**, so they never patch blind. If the HU
+valid *only* for our RemoteUI (`BuildID 54eb50bd…`, stock md5 `efd5f66e…`). On any other build, the
+`hu_*` scripts abort on the md5/byte mismatch — **by design**, so no patch is applied blindly. If the HU
 gets a firmware update (or a different market/VIN) the binary moves and you must
 re-derive the two offsets and their replacement bytes. This document is how.
 
