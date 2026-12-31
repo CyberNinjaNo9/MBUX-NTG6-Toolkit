@@ -1,0 +1,23 @@
+# OS / editor junk
+.DS_Store
+*~
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Built on the Pi (aarch64 artifacts, not source)
+utils/thrift_probe
+setup/pwnkit/bin/
+
+# Runtime output (default to $HOME, but ignore if ever pointed inside the repo)
+mbtk_artifacts/
+mbtk_changelog/
+mbtk_setup.log
+mbtk_state
+*.out
+
+# Pulled HU harvest / captures (never commit vehicle data)
+fc_bundle.txt
+*.dlt
