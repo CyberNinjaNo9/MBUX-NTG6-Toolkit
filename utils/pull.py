@@ -85,7 +85,7 @@ def pull_one(c, path):
         tag = next_tag(safe_base)
         Sl = ("@@S_" + tag + "@@").encode(); El = ("@@E_" + tag + "@@").encode()
         # markers from shell vars -> literal sentinel only in OUTPUT, not the echoed command
-        cmd = f"_MA=@@; _MB=@@; echo ${{_MA}}S_{tag}${{_MB}}; base64 {qp} 2>/dev/null; echo ${{_MA}}E_{tag}${{_MB}}\n"
+        cmd = f"_MA=@@; _MB=@@; echo ${{_MA}}S_{tag}${{_MB}}; (base64 < {qp}) 2>/dev/null; echo ${{_MA}}E_{tag}${{_MB}}\n"
         try:
             c.sendall(cmd.encode())
         except OSError as e:
@@ -109,7 +109,7 @@ def pull_one(c, path):
                 fh.write(raw)
             print(f"[pull] {base}: OK {len(raw)}B md5={got} -> {out_path}", flush=True)
             if DELETE_AFTER_PULL:
-                run_framed(c, f"rm -f {qp} 2>/dev/null", "rm", dl=15)
+                run_framed(c, f"rm -f -- {qp} 2>/dev/null", "rm", dl=15)
             return True
         print(f"[pull] {base}: attempt {att} MD5 MISMATCH got={got} ({len(raw)}B) -> retry", flush=True)
     print(f"[pull] {base}: FAILED after {RETRIES} attempts", flush=True); return False

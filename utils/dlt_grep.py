@@ -67,17 +67,17 @@ try:
     print(run(c,
         f"CONF={qconf}; "
         "_FLIST=\"/tmp/.dlt_files_$$\"; "
-        "{ sed 's/#.*//' \"$CONF\" 2>/dev/null "
+        "{ (tr -d '\\r' < \"$CONF\") 2>/dev/null "
+        "  | sed 's/#.*//' "
         "  | grep -iE '^[[:space:]]*[^=]*(OfflineTraceDirectory|OfflineLogfileStoragePath|Directory|Path)[^=]*=' "
-        "  | sed 's/^[^=]*=//; s/^[[:space:]]*//; s/[[:space:]]*$//' "
-        "  | tr -d '\\r'; "
+        "  | sed 's/^[^=]*=//; s/^[[:space:]]*//; s/[[:space:]]*$//'; "
         "  printf '%s\\n' /mnt/trace /mnt/trace/telelog /var/dlt /var/log/dlt; "
         "  for _vd in /var/opt/*/dlt*; do [ -e \"$_vd\" ] && printf '%s\\n' \"$_vd\"; done; "
         "} | while IFS= read -r d; do "
         "  [ -n \"$d\" ] && [ -e \"$d\" ] && find \"$d\" -maxdepth 4 \\( -iname '*.dlt' -o -iname 'dlt*.log' \\) 2>/dev/null; "
         "done | sort -u > \"$_FLIST\"; "
         "echo \"candidate files:\"; head -n 30 \"$_FLIST\"; echo '----'; "
-        f"while IFS= read -r f; do [ -n \"$f\" ] || continue; m=$(grep -aiE '{MERGE}' -- \"$f\" 2>/dev/null); [ -n \"$m\" ] && {{ echo \"### $f\"; printf '%s\\n' \"$m\" | tail -n 40; }}; done < \"$_FLIST\"; "
+        f"while IFS= read -r f; do [ -n \"$f\" ] || continue; m=$(grep -aiE '{MERGE}' -- \"$f\" 2>/dev/null); [ -n \"$m\" ] && {{ printf '### %s\\n' \"$f\"; printf '%s\\n' \"$m\" | tail -n 40; }}; done < \"$_FLIST\"; "
         "rm -f \"$_FLIST\"; "
         "echo '-- end (empty => offline storage off / volatile ring => need live dlt-receive across a re-merge) --'",
         f"grep_{os.getpid()}", 120).strip(), flush=True)

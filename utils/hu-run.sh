@@ -35,7 +35,7 @@ else
 fi
 [ -s "$SRC" ] || { echo "hu-run: empty script (give a file arg or pipe via stdin)" >&2; exit 2; }
 
-SAFE_TAG="$(printf '%s' "$TAG" | tr -cd 'A-Za-z0-9_-')"
+SAFE_TAG="$(printf '%s' "$TAG" | tr -cd 'A-Za-z0-9_-' | cut -c1-48)"
 [ -n "$SAFE_TAG" ] || SAFE_TAG="hu-run"
 RS="/tmp/${SAFE_TAG}_$$.sh"; RO="/tmp/${SAFE_TAG}_$$.out"
 
@@ -86,8 +86,16 @@ except socket.timeout:
     sys.exit(1)
 
 pat = re.compile(r"@@HURUN_" + re.escape(nonce) + r"_RC=(\d+)_SZ=(\d+)@@")
+
+def send_bounded(sock, data):
+    rem = deadline - time.monotonic()
+    if rem <= 0:
+        sys.exit(1)
+    sock.settimeout(max(0.1, min(5.0, rem)))
+    sock.sendall(data)
+
 try:
-    if len(b64) <= 3500:
+    if len(b64) <= 3000:
         runline = (
             f"_MA=@@; _MB=@@; "
             f"if printf '%s' '{b64}' | base64 -d > {rs} 2>{ro}; then "
@@ -97,14 +105,14 @@ try:
             f"_sz=$(wc -c <{ro} 2>/dev/null | tr -d ' \\t\\r\\n'); [ -n \"$_sz\" ] || _sz=0; "
             f"echo \"${{_MA}}HURUN_{nonce}_RC=${{_rc}}_SZ=${{_sz}}${{_MB}}\"\n"
         )
-        c.sendall(runline.encode("ascii"))
+        send_bounded(c, runline.encode("ascii"))
     else:
         rs_b64 = rs + ".b64"
-        c.sendall(f": > {rs_b64}\n".encode("ascii"))
+        send_bounded(c, f": > {rs_b64}\n".encode("ascii"))
         ch = 3000
         for idx, i in enumerate(range(0, len(b64), ch), 1):
             chunk = b64[i:i + ch]
-            c.sendall(f"printf '%s' '{chunk}' >> {rs_b64}\n".encode("ascii"))
+            send_bounded(c, f"printf '%s' '{chunk}' >> {rs_b64}\n".encode("ascii"))
             if not drain(c, 0.05 if idx % 20 == 0 else 0.0):
                 sys.exit(1)
         runline = (
@@ -116,7 +124,7 @@ try:
             f"_sz=$(wc -c <{ro} 2>/dev/null | tr -d ' \\t\\r\\n'); [ -n \"$_sz\" ] || _sz=0; "
             f"echo \"${{_MA}}HURUN_{nonce}_RC=${{_rc}}_SZ=${{_sz}}${{_MB}}\"\n"
         )
-        c.sendall(runline.encode("ascii"))
+        send_bounded(c, runline.encode("ascii"))
 
     buf = b""
     matched_rc = None
@@ -142,7 +150,7 @@ try:
     if matched_rc is None:
         sys.exit(1)
     print(f"HURUN_RC={matched_rc}")
-except OSError:
+except (socket.timeout, OSError):
     sys.exit(1)
 finally:
     if c is not None:
@@ -161,6 +169,10 @@ finally:
 PY
 )"
   py_rc=$?
+  if [ "$py_rc" -eq 4 ]; then
+    echo "hu-run: bind ${BIND_HOST}:${PORT} failed — aborting without retry" >&2
+    exit 4
+  fi
   if [ "$py_rc" -eq 0 ] && [[ "$RES" =~ HURUN_RC=([0-9]+) ]]; then
     HU_RC="${BASH_REMATCH[1]}"
     ok=1

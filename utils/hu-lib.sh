@@ -25,7 +25,7 @@ hu_remount_ro(){
   _ro_opts=$(awk -v dev="$ROOT_DEV" '
     $2 == "/" && $3 != "rootfs" {
       if ($1 == dev) exact = $4
-      if (!fallback) fallback = $4
+      fallback = $4
     }
     END { print (exact != "" ? exact : fallback) }
   ' "${PROC_MOUNTS:-/proc/mounts}" 2>/dev/null)

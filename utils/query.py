@@ -32,10 +32,10 @@ elif mode == "raw":
         elif tok == "--arg-i32":
             if idx + 1 >= len(args):
                 print("error: --arg-i32 requires an integer value\n" + USAGE, file=sys.stderr); sys.exit(2)
-            try:
-                val = int(args[idx + 1], 10)
-            except ValueError:
-                print(f"error: invalid --arg-i32 integer: {args[idx + 1]}\n" + USAGE, file=sys.stderr); sys.exit(2)
+            raw_val = args[idx + 1]
+            if not re.fullmatch(r"-?[0-9]+", raw_val):
+                print(f"error: invalid --arg-i32 integer: {raw_val}\n" + USAGE, file=sys.stderr); sys.exit(2)
+            val = int(raw_val, 10)
             if val < -2147483648 or val > 2147483647:
                 print(f"error: --arg-i32 out of 32-bit signed range [-2147483648, 2147483647]: {val}\n" + USAGE, file=sys.stderr); sys.exit(2)
             arg_i32 = val; idx += 2
@@ -45,7 +45,7 @@ elif mode == "raw":
         print(USAGE, file=sys.stderr); sys.exit(2)
 else:
     print(USAGE, file=sys.stderr); sys.exit(2)
-if not PROBE or not os.path.exists(PROBE):
+if not PROBE or not os.path.isfile(PROBE):
     print(f"[query] PROBE not found ({PROBE}); run utils/build-probe.sh on the Pi"); sys.exit(3)
 
 def build_call(method, arg_i32, framed):
@@ -111,7 +111,7 @@ def push(c, local, hu):
         c.sendall(f"rm -f {qhub64} {qhu}; : > {qhub64}\n".encode())
     except OSError as e:
         return False, f"send failed ({e})"
-    old = c.gettimeout(); c.settimeout(180); CH = 4000; n = 0
+    old = c.gettimeout(); c.settimeout(180); CH = 3000; n = 0
     try:
         for i in range(0, len(data), CH):
             c.sendall(f"printf '%s' '{data[i:i+CH]}' >> {qhub64}\n".encode())
@@ -135,7 +135,19 @@ def push(c, local, hu):
     if hu_rc != 0 or hu_md5 != local_md5:
         run(c, f"rm -f {qhu} {qhub64}", f"push_fail_rm_{os.getpid()}", dl=15)
         return False, f"MD5 mismatch or decode failure (rc={hu_rc} local={local_md5} hu={hu_md5 or 'none'})"
-    sz = run(c, f"chmod +x {qhu} && wc -c < {qhu}", f"chmod_{os.getpid()}", dl=15).strip()
+    cm_out = run(
+        c,
+        f"chmod +x {qhu} >/dev/null 2>&1; _crc=$?; _sz=$( (wc -c < {qhu}) 2>/dev/null | tr -d ' \\t\\r\\n' ); echo CHMOD_RC=$_crc SZ=$_sz",
+        f"chmod_{os.getpid()}",
+        dl=15,
+    )
+    m_crc = re.search(r'CHMOD_RC=(\d+)', cm_out)
+    m_sz = re.search(r'SZ=(\d+)', cm_out)
+    cm_rc = int(m_crc.group(1)) if m_crc else -1
+    sz = m_sz.group(1) if m_sz else "?"
+    if cm_rc != 0:
+        run(c, f"rm -f {qhu} {qhub64}", f"chmod_fail_rm_{os.getpid()}", dl=15)
+        return False, f"chmod +x failed (rc={cm_rc})"
     return True, f"OK md5={hu_md5} size={sz}"
 
 s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

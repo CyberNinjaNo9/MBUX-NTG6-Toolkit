@@ -23,7 +23,7 @@ case "$mode" in
     PORT="$PORT" BIND_HOST="$BIND_HOST" WAIT="${WAIT:-90}" python3 -I "$KIT/utils/dlt_grep.py" ;;
   ids|raw)
     PROBE="${PROBE:-$KIT/utils/thrift_probe}"
-    [ -x "$PROBE" ] || { echo "probe not built -> bash $KIT/utils/build-probe.sh (on the Pi)" >&2; exit 3; }
+    [ -f "$PROBE" ] && [ -x "$PROBE" ] || { echo "probe not built -> bash $KIT/utils/build-probe.sh (on the Pi)" >&2; exit 3; }
     if sudo -n fuser -k "${PORT}/tcp" >/dev/null 2>&1 || fuser -k "${PORT}/tcp" >/dev/null 2>&1; then sleep 1; fi
     PORT="$PORT" BIND_HOST="$BIND_HOST" PROBE="$PROBE" WAIT="${WAIT:-90}" SOCKET="${SOCKET:-}" python3 -I "$KIT/utils/query.py" "$@" ;;
   *) echo "usage: query.sh ids | dlt | raw --method NAME [--arg-i32 N]" >&2; exit 2 ;;

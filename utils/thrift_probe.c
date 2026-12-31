@@ -31,6 +31,10 @@ int main(int argc, char **argv) {
 
     long to = 5;
     if (argc > 3) {
+        if (argv[3][0] < '0' || argv[3][0] > '9') {
+            fprintf(stderr, "invalid timeout_s: %s (expected 1..3600)\n", argv[3]);
+            return 2;
+        }
         char *end = NULL;
         errno = 0;
         long parsed = strtol(argv[3], &end, 10);
@@ -43,8 +47,12 @@ int main(int argc, char **argv) {
 
     struct sockaddr_un a;
     size_t splen = strlen(sp);
-    if (splen == 0 || splen >= sizeof a.sun_path) {
-        fprintf(stderr, "connect: socket path invalid or too long (%zu >= %zu)\n", splen, sizeof a.sun_path);
+    if (splen == 0) {
+        fprintf(stderr, "connect: sun_path empty\n");
+        return 5;
+    }
+    if (splen >= sizeof a.sun_path) {
+        fprintf(stderr, "connect: socket path too long (%zu >= %zu)\n", splen, sizeof a.sun_path);
         return 5;
     }
 
@@ -69,15 +77,15 @@ int main(int argc, char **argv) {
 
     size_t sent = 0;
     while (sent < n) {
-        ssize_t w = write(fd, buf + sent, n - sent);
+        ssize_t w = send(fd, buf + sent, n - sent, MSG_NOSIGNAL);
         if (w < 0) {
             if (errno == EINTR) continue;
-            perror("write");
+            perror("send");
             close(fd);
             return 6;
         }
         if (w == 0) {
-            fprintf(stderr, "write: unexpected zero-byte write\n");
+            fprintf(stderr, "send: unexpected zero-byte send\n");
             close(fd);
             return 6;
         }

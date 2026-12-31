@@ -31,11 +31,14 @@ def recvu(c, em, dl):
 def run(c, cmd, tag, dl=40):
     S, E = f"@@RS_{tag}@@", f"@@RE_{tag}@@"
     try:
+        c.settimeout(min(15.0, float(dl)))
         c.sendall(f"_MA=@@; _MB=@@; echo ${{_MA}}RS_{tag}${{_MB}}; {cmd}; echo ${{_MA}}RE_{tag}${{_MB}}\n".encode())
     except OSError as e:
-        return f"(send failed: {e})"
+        return False, f"(send failed: {e})"
     b = recvu(c, E, dl); i = b.rfind(S); j = b.find(E, i + len(S)) if i >= 0 else -1
-    return b[i + len(S):j] if (i >= 0 and j >= 0) else f"(markers missing: {b[-160:]})"
+    if i >= 0 and j >= 0:
+        return True, b[i + len(S):j]
+    return False, f"(markers missing: {b[-160:]})"
 
 # read-only snapshot commands (NOTHING here changes HU state)
 SNAP = [
@@ -58,12 +61,22 @@ print(f"[baseline] waiting {WAIT}s for root-channel on {BIND_HOST}:{PORT} ...", 
 try: c, a = s.accept()
 except socket.timeout: print("[baseline] NO root-channel connect — setup.sh READY?"); s.close(); sys.exit(1)
 try:
+    ok_count = 0
     with open(OUT, "w") as f:
         f.write(f"=== HU PRE-CHANGE BASELINE {TS} (read-only snapshot over root-channel) ===\n")
         for idx, (label, cmd) in enumerate(SNAP):
-            out = run(c, cmd, f"b{idx}_{os.getpid()}")
+            ok, out = run(c, cmd, f"b{idx}_{os.getpid()}")
             f.write(f"\n## {label}\n{out.strip()}\n")
-            print(f"[baseline] {label}: captured", flush=True)
+            if ok:
+                ok_count += 1
+                print(f"[baseline] {label}: captured", flush=True)
+            else:
+                print(f"[baseline] {label}: FAILED", flush=True)
+                if out.startswith("(send failed:"):
+                    break
+    if ok_count < len(SNAP):
+        print(f"[baseline] FAIL: only {ok_count}/{len(SNAP)} snapshots captured (not recording BASELINE)", flush=True)
+        sys.exit(1)
     # append a CHANGES.log marker
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
     with open(os.path.join(LOGDIR, "CHANGES.log"), "a") as cl:
