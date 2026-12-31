@@ -30,7 +30,7 @@ for f in "$NCM/gadget-up.sh" "$NCM/arp-recover.sh" "$NCM/link-wait.sh" "$GCF/ope
          "$PWN/channel-catch.py" "$PWN/run-fullcaps.sh" "$PWN/run-channel.sh" \
          "$TK/utils/pull.sh" "$TK/utils/pull.py" "$TK/utils/hu-run.sh" "$TK/utils/push.sh" \
          "$TK/utils/hu-lib.sh" "$TK/utils/record.sh" \
-         "$TK/utils/plant.sh" "$TK/utils/plant.py" "$TK/utils/collect.sh" "$TK/utils/baseline.sh" \
+         "$TK/utils/baseline.sh" "$TK/utils/baseline.py" \
          "$TK/utils/query.sh" "$TK/utils/query.py" "$TK/utils/dlt_grep.py" "$TK/utils/build-probe.sh" \
          "$TK/mods/carplay-fullscreen/fullscreen.sh"; do
   [ -f "$f" ] && ok "$(basename "$f")" || bad "MISSING $f"
