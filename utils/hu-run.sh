@@ -12,7 +12,7 @@
 #   TIMEOUT=70 bash utils/hu-run.sh big_script.sh      # raise if the HU-side work is slow (restarts/sleep)
 #
 # Output: the HU-side stdout+stderr, printed here and saved to $ARTIFACTS/<tag>.out.
-# NEVER pushes a large binary this way (that wedges the channel — use utils/push.sh for files/binaries).
+# NEVER pushes a large binary this way (that hangs the channel — use utils/push.sh for files/binaries).
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/setup/config.sh"
 UTILS="$KIT/utils"
@@ -30,7 +30,7 @@ RUNLINE="echo '$B64' | base64 -d > $RS && sh $RS > $RO 2>&1; echo WROTE_\$(wc -c
 
 ok=0
 for t in $(seq 1 "$RETRIES"); do
-  sudo fuser -k "${PORT}/tcp" 2>/dev/null; sleep 2
+  sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 2
   OUT="$(printf '%s\n' "$RUNLINE" | timeout "$TIMEOUT" nc -l -p "$PORT" 2>&1 | tr -d '\000')"
   if printf '%s' "$OUT" | grep -qa 'WROTE_'; then ok=1; break; fi
   echo "hu-run: attempt $t did not complete (redial race) — retrying" >&2

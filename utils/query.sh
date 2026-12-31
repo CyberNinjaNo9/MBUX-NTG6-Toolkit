@@ -13,7 +13,7 @@
 set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/setup/config.sh"
 [ "$#" -ge 1 ] || { echo "usage: query.sh ids | dlt | raw --method NAME [--arg-i32 N]"; exit 2; }
-mode="$1"; sudo fuser -k "${PORT}/tcp" 2>/dev/null; sleep 1
+mode="$1"; sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 1
 case "$mode" in
   dlt)
     PORT="$PORT" WAIT="${WAIT:-90}" python3 -I "$KIT/utils/dlt_grep.py" ;;

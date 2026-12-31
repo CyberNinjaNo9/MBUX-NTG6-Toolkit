@@ -30,8 +30,9 @@ CP_INI='$CP_INI'; CP_PHYSW_STOCK='$CP_PHYSW_STOCK'; CP_PHYSW_FULL='$CP_PHYSW_FUL
 FS_BK_DIR='$FS_BK_DIR'; RUI_ORIG='$RUI_ORIG'; CP_INI_BAK='$CP_INI_BAK'"
 
 echo "=== fullscreen.sh mode=$MODE (target $RUI, BuildID ${RUI_BUILDID%%cd*}…) ==="
-OUT=$( { cat "$KIT/utils/hu-lib.sh"; printf '%s\n' "$HDR"; cat "$HU"; } | TAG="fs_$MODE" bash "$KIT/utils/hu-run.sh" )
+OUT=$( { cat "$KIT/utils/hu-lib.sh"; printf '%s\n' "$HDR"; cat "$HU"; } | TAG="fs_$MODE" bash "$KIT/utils/hu-run.sh" ); rc=$?
 echo "$OUT"
+if [ "$rc" -ne 0 ]; then echo "fullscreen.sh: HU run FAILED (rc=$rc) — is the channel up (setup.sh READY)? Nothing changed." >&2; exit "$rc"; fi
 # audit: log any state-changing mode
 case "$MODE" in ini|test|persist|revert)
   "$KIT/utils/record.sh" PATCH "fullscreen.sh $MODE — $(printf '%s' "$OUT" | tr '\n' ' ' | tail -c 240)" >/dev/null 2>&1 || true ;;

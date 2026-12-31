@@ -48,7 +48,7 @@ fail(){ state "FAILED:$1"; log "!!! ABORT at $1"; exit 1; }
 
 # free probe: is a FULL-CAPS root-channel shell already dialing :4004? (no :2021)
 probe_rootchan(){
-  local secs="${1:-12}"; sudo fuser -k "${PORT}/tcp" 2>/dev/null; sleep 1
+  local secs="${1:-12}"; sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 1
   SECS="$secs" PPORT="$PORT" python3 -I - <<'PY'
 import socket,os,sys,time
 secs=float(os.environ.get("SECS","12")); port=int(os.environ.get("PPORT","4004"))
@@ -74,7 +74,7 @@ ready(){  # channel is up; record READY and (unless foreground-interactive) retu
   state "READY"
   log "CHANNEL LIVE — full-caps root-channel dialing :$PORT. Connect any time: nc -l -p $PORT"
   log "teardown: touch /tmp/.fcstop (in a shell) or power-cycle the HU"
-  sudo fuser -k "${PORT}/tcp" 2>/dev/null
+  sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1
   if [ "$STANDBY" = "1" ]; then exit 0; fi
   log "(foreground) dropping into interactive shell — Ctrl-C to exit"
   while true; do echo "---- waiting for shell (redials ~5s; Ctrl-C to quit) ----"; nc -l -p "$PORT" || true; sleep 1; done

