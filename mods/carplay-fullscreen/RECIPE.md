@@ -200,5 +200,6 @@ PhysicalWidth = PhysicalHeight × (panel_width / panel_height)
              = 108 × (1920 / 720) = 288        # keep PhysicalHeight at its stock value
 ```
 Keep `PhysicalHeight` **unchanged** (it's the height-keyed regen sentinel — changing only width avoids
-an ini regen that would wipe the edit). If a future panel isn't 1920×720, recompute `CP_PHYSW_FULL`
-from its real pixel aspect; the `hu_ini.sh` logic is otherwise unchanged.
+an ini regen that would wipe the edit). For a different panel (not the 12.3″ 1920×720), set
+`CP_PHYSW_STOCK` to that panel's factory `PhysicalWidth` and recompute `CP_PHYSW_FULL` from its pixel
+aspect; the `hu_ini.sh` logic is otherwise unchanged.
