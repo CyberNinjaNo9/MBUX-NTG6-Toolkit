@@ -1,5 +1,6 @@
 #!/bin/sh
-# hu_ini.sh — lever A: carplay25.ini PhysicalWidth 195->288 (keep PhysicalHeight=108). Inode-safe, backup first.
+# hu_ini.sh — lever A: carplay25.ini PhysicalWidth (and Width=1920 when CP_WIDTH_FULL is set, e.g. GLC).
+# Keeps PhysicalHeight unchanged (height-keyed regen sentinel). Inode-safe, backup first.
 stock_backup() {
   [ -f "$CP_INI_BAK" ] && [ ! -L "$CP_INI_BAK" ] &&
     [ "$(grep '^PhysicalWidth=' "$CP_INI_BAK")" = "PhysicalWidth=$CP_PHYSW_STOCK" ]
@@ -19,21 +20,61 @@ backup_ini() {
   fi
   rm -f "$tmp_bak"; return 1
 }
-cur=$(grep '^PhysicalWidth=' "$CP_INI")
-echo "current: $cur"
+
+cur_pw=$(grep '^PhysicalWidth=' "$CP_INI")
+cur_w=$(grep '^Width=' "$CP_INI")
+echo "current: $cur_pw  $cur_w"
+need_pw=0
+need_w=0
+if [ "$cur_pw" = "PhysicalWidth=$CP_PHYSW_STOCK" ]; then
+  need_pw=1
+elif [ "$cur_pw" != "PhysicalWidth=$CP_PHYSW_FULL" ]; then
+  echo "INI_FAIL (unexpected PhysicalWidth: '$cur_pw', want '$CP_PHYSW_STOCK' or '$CP_PHYSW_FULL') — not written"
+  exit 0
+fi
+if [ -n "$CP_WIDTH_FULL" ]; then
+  if [ "$cur_w" = "Width=$CP_WIDTH_STOCK" ]; then
+    need_w=1
+  elif [ "$cur_w" != "Width=$CP_WIDTH_FULL" ]; then
+    echo "INI_FAIL (unexpected Width: '$cur_w', want '$CP_WIDTH_STOCK' or '$CP_WIDTH_FULL') — not written"
+    exit 0
+  fi
+fi
+
 changed=0
-if [ "$cur" = "PhysicalWidth=$CP_PHYSW_FULL" ]; then
+if [ "$need_pw" = 0 ] && [ "$need_w" = 0 ]; then
   echo "INI_ALREADY_$CP_PHYSW_FULL"
   stock_backup || echo "WARN: $CP_INI_BAK missing or invalid (expected PhysicalWidth=$CP_PHYSW_STOCK)"
-elif [ "$cur" != "PhysicalWidth=$CP_PHYSW_STOCK" ]; then echo "INI_FAIL (unexpected PhysicalWidth) — not written"
-elif ! backup_ini; then echo "INI_FAIL (backup) — not written"
+elif ! backup_ini; then
+  echo "INI_FAIL (backup) — not written"
 else
-  if awk -v s="^PhysicalWidth=$CP_PHYSW_STOCK\$" -v n="PhysicalWidth=$CP_PHYSW_FULL" '$0 ~ s {print n; next} {print}' "$CP_INI" > /tmp/cp9.new &&
-     grep -q "^PhysicalWidth=$CP_PHYSW_FULL\$" /tmp/cp9.new && [ "$(wc -l <"$CP_INI")" = "$(wc -l < /tmp/cp9.new)" ]; then
-    if cat /tmp/cp9.new > "$CP_INI"; then echo "INI_OK (inode-safe write, kept owner/mode)"; changed=1
-    else echo "INI_FAIL (write) — check $CP_INI (backup at $CP_INI_BAK)"; fi
-  else echo "INI_FAIL (sanity) — not written"; fi
-  rm -f /tmp/cp9.new
+  tmp_new="/tmp/cp_ini.$$.new"
+  rm -f "$tmp_new"
+  awk \
+    -v pw_old="PhysicalWidth=$CP_PHYSW_STOCK" \
+    -v pw_new="PhysicalWidth=$CP_PHYSW_FULL" \
+    -v w_old="Width=$CP_WIDTH_STOCK" \
+    -v w_new="Width=$CP_WIDTH_FULL" \
+    -v do_w="$need_w" \
+    '
+    $0 == pw_old { print pw_new; next }
+    do_w == 1 && $0 == w_old { print w_new; next }
+    { print }
+    ' "$CP_INI" > "$tmp_new"
+  ok=1
+  grep -qxF "PhysicalWidth=$CP_PHYSW_FULL" "$tmp_new" || ok=0
+  if [ -n "$CP_WIDTH_FULL" ]; then grep -qxF "Width=$CP_WIDTH_FULL" "$tmp_new" || ok=0; fi
+  [ "$(wc -l <"$CP_INI")" = "$(wc -l <"$tmp_new")" ] || ok=0
+  if [ "$ok" = 1 ]; then
+    if cat "$tmp_new" > "$CP_INI"; then
+      echo "INI_OK (inode-safe write, kept owner/mode)"; changed=1
+    else
+      echo "INI_FAIL (write) — check $CP_INI (backup at $CP_INI_BAK)"
+    fi
+  else
+    echo "INI_FAIL (sanity) — not written"
+  fi
+  rm -f "$tmp_new"
 fi
 # only bounce the service if something actually changed
 if [ "$changed" = 1 ]; then hu_svc_restart remoteui.service; else echo "skipped remoteui restart"; fi
