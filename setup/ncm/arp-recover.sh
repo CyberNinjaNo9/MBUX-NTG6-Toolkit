@@ -12,3 +12,4 @@ for i in $(seq 1 48); do
   sleep 10
 done
 echo "NO_RECOVERY_8min MAC=$(ip neigh show 192.168.42.1 dev usb0 | grep -oE '([0-9a-f]{2}:){5}[0-9a-f]{2}')"
+exit 1

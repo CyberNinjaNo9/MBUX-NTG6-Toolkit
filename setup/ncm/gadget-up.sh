@@ -1,6 +1,7 @@
 #!/bin/bash
 # gadget-up.sh — bring up the NCM root gadget
 set -e
+[ "$(id -u)" -eq 0 ] || exec sudo bash "$0" "$@"
 modprobe dwc2 2>/dev/null || true
 modprobe libcomposite 2>/dev/null || true
 G=/sys/kernel/config/usb_gadget/g1
