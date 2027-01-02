@@ -1,6 +1,8 @@
 #!/bin/sh
 # hu_revert.sh — undo fullscreen: drop bind overlay, restore on-disk RemoteUI.orig (if patched), restore ini.
 TGT="$RUI"
+_rdev=$(awk '$2=="/" && $3=="ext4"{print $1; exit}' /proc/mounts 2>/dev/null)
+[ -n "$_rdev" ] && ROOT_DEV="$_rdev"
 echo "-- bind overlay --"
 if grep -q 'remoteui/bin/RemoteUI' /proc/mounts; then { umount "$TGT" 2>/dev/null || umount -l "$TGT" 2>/dev/null; } && echo "umounted bind"; else echo "no bind"; fi
 echo "-- on-disk RemoteUI --"
@@ -13,6 +15,6 @@ elif [ -f "$RUI_ORIG" ]; then
   else echo "NOT_WRITABLE — cannot restore on-disk"; hu_remount_ro; fi
 else echo "patched but NO RemoteUI.orig backup — cannot restore on-disk!"; fi
 echo "-- ini --"
-if [ -f "$CP_INI_BAK" ]; then cp -p "$CP_INI_BAK" "$CP_INI" && echo "restored ini (PhysicalWidth now $(grep '^PhysicalWidth=' "$CP_INI"))"; else echo "no ini backup"; fi
+if [ -f "$CP_INI_BAK" ]; then cat "$CP_INI_BAK" > "$CP_INI" && echo "restored ini ($(grep -E '^PhysicalWidth=|^Width=' "$CP_INI" | tr '\n' ' '))"; else echo "no ini backup"; fi
 hu_svc_restart remoteui.service
 echo "final: md5=$(md5sum "$TGT"|cut -d' ' -f1) ini=$(grep '^PhysicalWidth=' "$CP_INI")"

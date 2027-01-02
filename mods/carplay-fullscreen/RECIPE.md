@@ -202,3 +202,34 @@ PhysicalWidth = PhysicalHeight × (panel_width / panel_height)
 Keep `PhysicalHeight` **unchanged** (it's the height-keyed regen sentinel — changing only width avoids
 an ini regen that would wipe the edit). If a future panel isn't 1920×720, recompute `CP_PHYSW_FULL`
 from its real pixel aspect; the `hu_ini.sh` logic is otherwise unchanged.
+Stock `PhysicalWidth`/`PhysicalHeight` values differ by model/display (e.g., GLE 12.3" uses
+`195 × 108` → `288 × 108`; GLC 10.25" uses `162.53 × 91.4` → `243.73 × 91.4`). On `DisplayType`
+enum 1 (10.25" GLC), updating **`Width=1280` → `1920`** (keeping `Height=720`) in `carplay25.ini`
+is also required so touchscreen input maps across the full `1920`-pixel width instead of only the
+left `1280` pixels.
+
+---
+
+## Tested variant: `DisplayType` enum 1 (2020 GLC X253, 10.25" `1920×720`)
+
+Same stock `RemoteUI` binary (`BuildID 54eb50bdcd49c540acad2bd6c82ed3408bfbd548`, stock md5
+`efd5f66e5bafeb7ea4584ec49bf74769`, `apilevel/ntg6/081`), but the CarPlay window-selector switch
+at `0x461b5c` takes the **enum 1** branch instead of the GLE enum 2 branch (`0x461bb4`/`0x461bbc`):
+
+| Field | Enum 2 (GLE 12.3", `config.sh` default) | Enum 1 (GLC 10.25", verified) |
+|---|---|---|
+| Width offset (`MOVZ W1`) | `0x461bb4` (`4594612`): `1280 → 1920` (`01a08052` → `01f08052`) | `0x461b94` (`4594580`): `1280 → 1920` (`01a08052` → `01f08052`) |
+| Height offset (`MOVZ W1`) | `0x461bbc` (`4594620`): `708 → 720` (`81588052` → `015a8052`) | `0x461b9c` (`4594588`): already `720` (`015a8052`, unchanged) |
+| Patched `RemoteUI` md5 | `534dee2294d59de5904203cda9c323cd` | `95ef4a4d58ec520259fc29b82fc08f46` |
+| `carplay25.ini` `PhysicalWidth` | `195 → 288` (`PhysicalHeight=108`) | `162.53 → 243.73` (`PhysicalHeight=91.4`) |
+| `carplay25.ini` `Width` | `1280` (unchanged) | `1280 → 1920` (`Height=720`, fixes full-width touch) |
+
+Persisted on-disk and verified across a full car/HU cold power cycle (fullscreen video, correct
+aspect ratio, and full-width 1:1 touch). Run the scripts with `PROFILE=glc`:
+
+```sh
+PROFILE=glc bash mods/carplay-fullscreen/fullscreen.sh status
+PROFILE=glc bash mods/carplay-fullscreen/fullscreen.sh ini
+PROFILE=glc bash mods/carplay-fullscreen/fullscreen.sh test
+PROFILE=glc bash mods/carplay-fullscreen/fullscreen.sh persist
+```
