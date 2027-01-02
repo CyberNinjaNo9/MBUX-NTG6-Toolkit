@@ -9,8 +9,15 @@ P=/tmp/pk_proof.txt; echo "=== root-channel launch $(date 2>/dev/null) ===" > "$
 rm -f /tmp/.fcstop 2>/dev/null
 # check full caps INLINE: a fresh transient unit inherits PID1's full CapBnd (the premise the whole chain
 # rests on). No dependency on a prior fire's file -> WARM works from a cold boot, nothing persisted.
-CE=$(systemd-run --wait --pipe /bin/sh -c 'grep ^CapEff /proc/self/status' 2>/dev/null | awk '{print $2}' | tr -d ' \t\r')
-# fallback (if --pipe capture is unavailable): a prior fire's proof, if one ran this boot
+# NB: do NOT use `systemd-run --wait`/`--pipe` here — systemd 219 (e.g. S213/FRUP4) rejects both and the
+# probe comes back empty (wrongly "no caps"). Launch a plain detached transient unit (same form the
+# root-channel uses below) that writes its CapEff to a tmp file, then poll for it.
+FCF=/tmp/.fc_inline_caps; rm -f "$FCF" 2>/dev/null
+systemd-run /bin/sh -c "grep ^CapEff /proc/self/status > $FCF 2>/dev/null" >/dev/null 2>&1
+CE=""; i=0
+while [ "$i" -lt 25 ]; do [ -s "$FCF" ] && { CE=$(awk '{print $2}' "$FCF" | tr -d ' \t\r'); break; }; i=$((i+1)); sleep 0.2; done
+rm -f "$FCF" 2>/dev/null
+# fallback (if the transient probe produced nothing): a prior fire's proof, if one ran this boot
 [ -n "$CE" ] || CE=$(awk -F: '/CapEff/{gsub(/[ \t]/,"",$2);print $2}' /tmp/mbtk_fc/fc_caps.txt 2>/dev/null)
 echo "inline CapEff=[$CE]" >> "$P"
 case "$CE" in ''|*[!0-9a-fA-F]*) CE="" ;; esac   # must be pure hex, or `$(( 0x$CE … ))` aborts the script
