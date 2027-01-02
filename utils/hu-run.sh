@@ -54,6 +54,19 @@ timeout = max(1.0, float(timeout_s))
 with open(src_path, "rb") as fh:
     b64 = base64.b64encode(fh.read()).decode("ascii")
 
+# hu-run carries SCRIPTS (the HU lib + one hu_*.sh: a few KB, a handful of chunks). The
+# single-threaded busybox-nc channel wedges on large payloads sent as hundreds of chunks, so
+# refuse file-sized input up front instead of silently hanging mid-transfer. For real file
+# transfer use pull.sh (to fetch) or an out-of-band lane (SSH / paced push) to send.
+MAX_B64 = 32768
+if len(b64) > MAX_B64:
+    print(
+        f"hu-run: refusing oversized payload ({len(b64)} b64 > {MAX_B64}); the script channel is "
+        f"not a bulk-transfer path. Use pull.sh, or an SSH/paced-push lane, for files.",
+        file=sys.stderr,
+    )
+    sys.exit(5)
+
 def drain(c, wait_s):
     while True:
         r, _, _ = select.select([c], [], [], wait_s)
@@ -172,6 +185,9 @@ PY
   if [ "$py_rc" -eq 4 ]; then
     echo "hu-run: bind ${BIND_HOST}:${PORT} failed — aborting without retry" >&2
     exit 4
+  fi
+  if [ "$py_rc" -eq 5 ]; then
+    exit 5   # payload over the size rail — permanent; python already explained on stderr
   fi
   if [ "$py_rc" -eq 0 ] && [[ "$RES" =~ HURUN_RC=([0-9]+) ]]; then
     HU_RC="${BASH_REMATCH[1]}"
