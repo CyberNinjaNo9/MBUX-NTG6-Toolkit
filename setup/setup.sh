@@ -85,7 +85,7 @@ state "STARTING"
 
 # 1. gadget
 if ip -br addr show "$DEV" 2>/dev/null | grep -q "$PI"; then log "usb0 already up ($PI)"; state "GADGET_OK"
-else step "gadget-up" "GADGET_UP" "$T_GADGET" bash "$NCM/gadget-up.sh" || fail gadget; fi
+else step "gadget-up" "GADGET_UP" "$T_GADGET" sudo bash "$NCM/gadget-up.sh" || fail gadget; fi
 
 # 2. link + preflight (preflight non-fatal; the :2021 gate decides)
 step "preflight" "PREFLIGHT" "$T_PREFLIGHT" bash "$NCM/preflight.sh" || log "(preflight not fully READY — continuing to :2021 gate)"

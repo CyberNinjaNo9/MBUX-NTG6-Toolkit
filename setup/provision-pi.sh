@@ -8,13 +8,13 @@ echo "=== Toolkit — Pi provisioning ==="
 echo "toolkit at: $TKIT"
 
 echo "-- 1. dependencies --"
-need="python3 nc base64 ip md5sum sudo getfattr setfattr"
+need="python3 nc base64 ip md5sum sudo getfattr setfattr fuser file"
 miss=""
 for t in $need; do command -v "$t" >/dev/null 2>&1 || miss="$miss $t"; done
 if [ -n "$miss" ]; then
   echo "  missing:$miss"
   echo "  installing (apt)…"; sudo apt-get update -y >/dev/null 2>&1
-  sudo apt-get install -y python3 netcat-openbsd coreutils iproute2 attr >/dev/null 2>&1 || echo "  (apt failed — install$miss manually)"
+  sudo apt-get install -y python3 netcat-openbsd coreutils iproute2 attr psmisc file >/dev/null 2>&1 || echo "  (apt failed — install$miss manually)"
 else echo "  all present"; fi
 # passwordless sudo (needed for fuser -k / ip neigh / gadget)
 sudo -n true 2>/dev/null && echo "  passwordless sudo OK" || echo "  WARN: passwordless sudo not set (visudo: '$USER ALL=(ALL) NOPASSWD:ALL')"
@@ -23,8 +23,18 @@ echo "-- 2. USB gadget (dwc2) --"
 CFG=/boot/firmware/config.txt; [ -f "$CFG" ] || CFG=/boot/config.txt
 if grep -q '^dtoverlay=dwc2' "$CFG" 2>/dev/null; then echo "  dwc2 overlay present in $CFG"
 else echo "  ADD 'dtoverlay=dwc2' to $CFG then REBOOT:  echo dtoverlay=dwc2 | sudo tee -a $CFG"; fi
-lsmod 2>/dev/null | grep -q dwc2 && echo "  dwc2 module loaded" || echo "  (dwc2 not loaded yet — reboot after adding the overlay)"
+if [ -n "$(ls /sys/class/udc 2>/dev/null)" ]; then echo "  USB device controller active ($(ls /sys/class/udc | tr '\n' ' ' | sed 's/ $//'))"
+elif lsmod 2>/dev/null | grep -q dwc2; then echo "  dwc2 module loaded"
+else echo "  (dwc2/UDC not active yet — reboot after adding the overlay)"; fi
 grep -q 'libcomposite' /etc/modules 2>/dev/null && echo "  libcomposite in /etc/modules" || echo "  (libcomposite loads on demand via gadget-up.sh)"
+if systemctl is-active --quiet NetworkManager 2>/dev/null; then
+  if nmcli -t -f DEVICE,STATE dev 2>/dev/null | grep -q '^usb0:unmanaged$' || grep -rq 'interface-name:usb0' /etc/NetworkManager/conf.d 2>/dev/null; then
+    echo "  NetworkManager: usb0 unmanaged (OK)"
+  else
+    echo "  WARN: NetworkManager is active and may run DHCP on usb0 (clobbering 192.168.42.50)."
+    echo "        Fix: printf '[keyfile]\\nunmanaged-devices=interface-name:usb0\\n' | sudo tee /etc/NetworkManager/conf.d/99-mbtk-usb0.conf && sudo systemctl reload NetworkManager"
+  fi
+fi
 
 echo "-- 3. toolkit placement --"
 echo "  recommended: this tree lives under /home/$USER/ and is reachable as \$TKIT ($TKIT)"
