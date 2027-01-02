@@ -4,7 +4,10 @@
 # fullscreen-specific offsets/bytes/md5s/paths that are meaningful only to this mod.
 MODDIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"            # mods/carplay-fullscreen/
 TKIT="${TKIT:-$(cd "$MODDIR/../.." && pwd)}"                          # toolkit root
+_mbtk_port_override="${PORT:-}"
 . "$TKIT/setup/config.sh"
+PORT="${_mbtk_port_override:-$PORT}"
+unset _mbtk_port_override
 
 # ====================== CarPlay FULLSCREEN (field-proven) ======================
 # Two independent levers, BOTH required (window + stream aspect must match = 2.667):
@@ -19,8 +22,10 @@ FS_OFF1_ORIG=01a08052; FS_OFF1_NEW=01f08052; FS_OFF1_B64=AfCAUg==
 FS_OFF2_ORIG=81588052; FS_OFF2_NEW=015a8052; FS_OFF2_B64=AVqAUg==
 # the ini (stream aspect) lever, on writable /var:
 CP_INI=/var/opt/remoteui/configuration/CarPlay/carplay25.ini
-CP_PHYSW_STOCK=195; CP_PHYSW_FULL=288   # PhysicalWidth 195->288 (KEEP PhysicalHeight=108 = height-keyed regen sentinel)
+CP_PHYSW_STOCK=195; CP_PHYSW_FULL=288; CP_PHYSH_STOCK=108   # PhysicalWidth 195->288 (KEEP PhysicalHeight=108 = height-keyed regen sentinel)
 # backups (on HU /var, survive reboot) — revert sources:
 FS_BK_DIR=/var/opt/swmp/mbtk/fs
 RUI_ORIG=$FS_BK_DIR/RemoteUI.orig
+RUI_ORIG_CAPS=$FS_BK_DIR/RemoteUI.orig.caps
+RUI_ORIG_SMACK=$FS_BK_DIR/RemoteUI.orig.smack
 CP_INI_BAK=$FS_BK_DIR/carplay25.ini.bak
